@@ -417,7 +417,7 @@ function sanitizeName(name, fallback = 'Người chơi') {
   const cleaned = String(name || '')
     .trim()
     .replace(/[<>]/g, '')
-    .slice(0, 20);
+    .slice(0, 36);
   return cleaned || fallback;
 }
 

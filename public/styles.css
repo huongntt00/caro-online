@@ -1337,6 +1337,8 @@ body {
   flex-direction: column;
   gap: 12px;
   align-items: center;
+  width: 100%;
+  min-width: 0;
 }
 
 /* HUD Bar */
@@ -1344,7 +1346,7 @@ body {
   width: 100%;
   max-width: 660px;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 10px;
   align-items: center;
 }
@@ -1357,6 +1359,8 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  min-width: 0;
+  overflow: hidden;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -2545,18 +2549,19 @@ body {
 
 @media (max-width: 768px) {
   .topbar {
+    position: static;
     height: auto;
     padding: 8px 10px;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 6px;
   }
 
   .topbar-left {
     width: 100%;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 6px;
   }
 
   .brand {
@@ -2565,7 +2570,7 @@ body {
 
   .brand-title {
     display: inline;
-    font-size: 0.96rem;
+    font-size: 0.94rem;
   }
 
   .game-switcher {
@@ -2581,16 +2586,16 @@ body {
   }
 
   .switcher-btn {
-    padding: 6px 10px;
-    font-size: 0.8rem;
+    padding: 5px 10px;
+    font-size: 0.78rem;
     flex-shrink: 0;
   }
 
   .topbar-right {
     width: 100%;
     flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 6px;
+    justify-content: flex-start;
+    gap: 5px;
   }
 
   .status-pill {
@@ -2598,22 +2603,81 @@ body {
   }
 
   .icon-btn {
-    padding: 5px 9px;
-    font-size: 0.76rem;
+    padding: 4px 8px;
+    font-size: 0.72rem;
   }
 
   .user-badge-pill {
     width: 100%;
     justify-content: space-between;
-    padding: 5px 10px;
-    font-size: 0.78rem;
+    padding: 4px 10px;
+    font-size: 0.76rem;
     order: -1;
   }
 
   .user-badge-name {
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 150px;
+    max-width: 175px;
+  }
+
+  .arena-view {
+    padding: 8px 8px 24px;
+    gap: 12px;
+  }
+
+  .hud-bar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .player-card {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .piece-badge {
+    width: 28px;
+    height: 28px;
+    font-size: 0.88rem;
+  }
+
+  .player-name {
+    font-size: 0.78rem;
+  }
+
+  .player-role {
+    font-size: 0.68rem;
+  }
+
+  .player-score {
+    font-size: 0.95rem;
+    padding: 0 2px;
+  }
+
+  .board-stage {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .board-frame,
+  .chess-wrapper,
+  .go-wrapper {
+    width: 100%;
+    max-width: min(100%, calc(100vw - 16px));
+  }
+
+  .xq-wrapper {
+    width: 100%;
+    max-width: min(100%, calc(100vw - 16px), calc((100dvh - 150px) * 0.9));
+  }
+
+  .xq-piece-han {
+    font-size: clamp(0.88rem, 4.4vw, 1.3rem);
+  }
+
+  .xq-piece-vi {
+    font-size: clamp(0.4rem, 1.8vw, 0.54rem);
   }
 
   .lobby-view,
@@ -2708,10 +2772,6 @@ body {
   .online-actions-row,
   .create-room-fields {
     grid-template-columns: 1fr;
-  }
-
-  .hud-bar {
-    grid-template-columns: 1fr 1fr;
   }
 
   .turn-center {
