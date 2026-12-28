@@ -1,30 +1,21 @@
 (function (root) {
-  const { BOARD_SIZE, DIRECTIONS, inBounds, checkWin } = root.CaroLogic;
+  const { DIRECTIONS, inBounds, checkWin } = root.CaroLogic;
 
-  // Score table for line patterns (length, openEnds)
   function patternScore(count, openEnds, isBlock2Rule) {
     if (count >= 5) {
       if (isBlock2Rule && openEnds === 0) return 0;
       return 1000000;
     }
     if (openEnds === 0) return 0;
-    if (count === 4) {
-      return openEnds === 2 ? 100000 : 12000;
-    }
-    if (count === 3) {
-      return openEnds === 2 ? 6000 : 600;
-    }
-    if (count === 2) {
-      return openEnds === 2 ? 300 : 40;
-    }
-    if (count === 1) {
-      return openEnds === 2 ? 12 : 3;
-    }
+    if (count === 4) return openEnds === 2 ? 120000 : 15000;
+    if (count === 3) return openEnds === 2 ? 8500 : 800;
+    if (count === 2) return openEnds === 2 ? 350 : 45;
+    if (count === 1) return openEnds === 2 ? 14 : 3;
     return 0;
   }
 
-  // Evaluate placing `player` at (row, col)
-  function evaluatePoint(board, row, col, player, rule) {
+  // Evaluate placing `player` at (row, col), including 1-gap broken-4 / broken-3 threats (e.g. X_XXX, XX_XX)
+  function evaluatePoint(board, row, col, player, rule, includeGaps = false) {
     const size = board.length;
     const opponent = player === 'X' ? 'O' : 'X';
     const isBlock2 = rule === 'block2';
@@ -36,7 +27,7 @@
       let count = 1;
       let openEnds = 0;
 
-      // Forward
+      // Forward contiguous
       let r = row + dr;
       let c = col + dc;
       while (inBounds(r, c, size) && board[r][c] === player) {
@@ -44,13 +35,25 @@
         r += dr;
         c += dc;
       }
-      if (inBounds(r, c, size) && board[r][c] === null) {
-        openEnds++;
-      } else if (!inBounds(r, c, size) && !isBlock2) {
-        // Wall counts as closed end
+      const fEmpty = inBounds(r, c, size) && board[r][c] === null;
+      const fOpp = inBounds(r, c, size) && board[r][c] === opponent;
+      if (fEmpty) openEnds++;
+
+      // Forward 1-gap extension (e.g. XX_X)
+      let fGapCount = 0;
+      let fGapOpen = false;
+      if (includeGaps && fEmpty) {
+        let r2 = r + dr;
+        let c2 = c + dc;
+        while (inBounds(r2, c2, size) && board[r2][c2] === player) {
+          fGapCount++;
+          r2 += dr;
+          c2 += dc;
+        }
+        fGapOpen = inBounds(r2, c2, size) && board[r2][c2] === null;
       }
 
-      // Backward
+      // Backward contiguous
       r = row - dr;
       c = col - dc;
       while (inBounds(r, c, size) && board[r][c] === player) {
@@ -58,44 +61,61 @@
         r -= dr;
         c -= dc;
       }
-      if (inBounds(r, c, size) && board[r][c] === null) {
-        openEnds++;
+      const bEmpty = inBounds(r, c, size) && board[r][c] === null;
+      const bOpp = inBounds(r, c, size) && board[r][c] === opponent;
+      if (bEmpty) openEnds++;
+
+      // Backward 1-gap extension
+      let bGapCount = 0;
+      let bGapOpen = false;
+      if (includeGaps && bEmpty) {
+        let r2 = r - dr;
+        let c2 = c - dc;
+        while (inBounds(r2, c2, size) && board[r2][c2] === player) {
+          bGapCount++;
+          r2 -= dr;
+          c2 -= dc;
+        }
+        bGapOpen = inBounds(r2, c2, size) && board[r2][c2] === null;
       }
 
-      // For block2 rule: only opponent piece blocks a 5-in-a-row
-      if (count >= 5 && isBlock2) {
-        // Check strictly if both ends are opponent pieces
-        let fr = row + dr;
-        let fc = col + dc;
-        while (inBounds(fr, fc, size) && board[fr][fc] === player) {
-          fr += dr;
-          fc += dc;
-        }
-        let br = row - dr;
-        let bc = col - dc;
-        while (inBounds(br, bc, size) && board[br][bc] === player) {
-          br -= dr;
-          bc -= dc;
-        }
-        const blkF = inBounds(fr, fc, size) && board[fr][fc] === opponent;
-        const blkB = inBounds(br, bc, size) && board[br][bc] === opponent;
-        if (!(blkF && blkB)) {
-          return 1000000;
-        }
+      if (count >= 5) {
+        if (!isBlock2 || !(fOpp && bOpp)) return 1000000;
       }
 
       if (count === 4 && openEnds >= 1) fours++;
       if (count === 3 && openEnds === 2) openThrees++;
-
       total += patternScore(count, openEnds, isBlock2);
+
+      // Broken-4 / Broken-3 tactical bonus
+      if (includeGaps) {
+        if (fGapCount > 0) {
+          const span = count + fGapCount;
+          if (span >= 4) {
+            fours++;
+            total += fGapOpen && bEmpty ? 16000 : 11000;
+          } else if (span === 3 && fGapOpen && bEmpty) {
+            openThrees++;
+            total += 5500;
+          }
+        }
+        if (bGapCount > 0) {
+          const span = count + bGapCount;
+          if (span >= 4) {
+            fours++;
+            total += bGapOpen && fEmpty ? 16000 : 11000;
+          } else if (span === 3 && bGapOpen && fEmpty) {
+            openThrees++;
+            total += 5500;
+          }
+        }
+      }
     }
 
-    // Fork bonuses (double-3, 4-3, double-4)
-    if (fours >= 2) total += 80000;
-    else if (fours >= 1 && openThrees >= 1) total += 50000;
-    else if (openThrees >= 2) total += 25000;
+    if (fours >= 2) total += 110000;
+    else if (fours >= 1 && openThrees >= 1) total += 75000;
+    else if (openThrees >= 2) total += 35000;
 
-    // Slight center preference
     const center = (size - 1) / 2;
     const dist = Math.abs(row - center) + Math.abs(col - center);
     total += Math.max(0, 14 - dist);
@@ -137,41 +157,66 @@
     return candidates;
   }
 
-  function scoreCandidates(board, candidates, aiSymbol, rule, defenseWeight = 1.08) {
+  function scoreCandidates(board, candidates, aiSymbol, rule, defenseWeight = 1.08, includeGaps = false) {
     const oppSymbol = aiSymbol === 'X' ? 'O' : 'X';
     return candidates
       .map(([r, c]) => {
-        const atk = evaluatePoint(board, r, c, aiSymbol, rule);
-        const def = evaluatePoint(board, r, c, oppSymbol, rule);
+        const atk = evaluatePoint(board, r, c, aiSymbol, rule, includeGaps);
+        const def = evaluatePoint(board, r, c, oppSymbol, rule, includeGaps);
         return { r, c, atk, def, score: atk + def * defenseWeight };
       })
       .sort((a, b) => b.score - a.score);
   }
 
-  function evaluateBoard(board, aiSymbol, rule) {
+  function evaluateBoard(board, aiSymbol, rule, includeGaps = false) {
     const oppSymbol = aiSymbol === 'X' ? 'O' : 'X';
     const candidates = getCandidateMoves(board, 1);
+    let aiSum = 0;
+    let oppSum = 0;
     let bestAi = 0;
     let bestOpp = 0;
     for (const [r, c] of candidates) {
-      const a = evaluatePoint(board, r, c, aiSymbol, rule);
-      const o = evaluatePoint(board, r, c, oppSymbol, rule);
+      const a = evaluatePoint(board, r, c, aiSymbol, rule, includeGaps);
+      const o = evaluatePoint(board, r, c, oppSymbol, rule, includeGaps);
       if (a > bestAi) bestAi = a;
       if (o > bestOpp) bestOpp = o;
+      if (a >= 3500) aiSum += a * 0.25;
+      if (o >= 3500) oppSum += o * 0.28;
     }
-    return bestAi - bestOpp * 1.05;
+    return bestAi + aiSum - (bestOpp * 1.08 + oppSum);
   }
 
-  function minimax(board, depth, alpha, beta, maximizing, aiSymbol, oppSymbol, rule) {
+  function boardKey(board) {
+    let s = '';
+    for (let r = 0; r < board.length; r++) {
+      for (let c = 0; c < board[r].length; c++) {
+        s += board[r][c] || '.';
+      }
+    }
+    return s;
+  }
+
+  function minimax(board, depth, alpha, beta, maximizing, aiSymbol, oppSymbol, rule, opts) {
+    if (opts.deadline && performance.now() > opts.deadline) {
+      opts.aborted = true;
+      return 0;
+    }
+
+    const ttKey = opts.tt ? `${boardKey(board)}|${maximizing ? 1 : 0}|${depth}` : null;
+    if (ttKey && opts.tt.has(ttKey)) return opts.tt.get(ttKey);
+
     if (depth === 0) {
-      return evaluateBoard(board, aiSymbol, rule);
+      return evaluateBoard(board, aiSymbol, rule, opts.includeGaps);
     }
 
     const currentPlayer = maximizing ? aiSymbol : oppSymbol;
     const candidates = getCandidateMoves(board, 2);
     if (candidates.length === 0) return 0;
 
-    const ranked = scoreCandidates(board, candidates, currentPlayer, rule, 1.0).slice(0, 8);
+    const ranked = scoreCandidates(board, candidates, currentPlayer, rule, 1.02, opts.includeGaps).slice(
+      0,
+      opts.branchWidth
+    );
 
     if (maximizing) {
       let maxEval = -Infinity;
@@ -181,12 +226,14 @@
           board[move.r][move.c] = null;
           return 900000 + depth * 1000;
         }
-        const val = minimax(board, depth - 1, alpha, beta, false, aiSymbol, oppSymbol, rule);
+        const val = minimax(board, depth - 1, alpha, beta, false, aiSymbol, oppSymbol, rule, opts);
         board[move.r][move.c] = null;
+        if (opts.aborted) return 0;
         if (val > maxEval) maxEval = val;
         if (val > alpha) alpha = val;
         if (beta <= alpha) break;
       }
+      if (ttKey && opts.tt.size < 40000) opts.tt.set(ttKey, maxEval);
       return maxEval;
     } else {
       let minEval = Infinity;
@@ -196,12 +243,14 @@
           board[move.r][move.c] = null;
           return -900000 - depth * 1000;
         }
-        const val = minimax(board, depth - 1, alpha, beta, true, aiSymbol, oppSymbol, rule);
+        const val = minimax(board, depth - 1, alpha, beta, true, aiSymbol, oppSymbol, rule, opts);
         board[move.r][move.c] = null;
+        if (opts.aborted) return 0;
         if (val < minEval) minEval = val;
         if (val < beta) beta = val;
         if (beta <= alpha) break;
       }
+      if (ttKey && opts.tt.size < 40000) opts.tt.set(ttKey, minEval);
       return minEval;
     }
   }
@@ -210,18 +259,16 @@
     const oppSymbol = aiSymbol === 'X' ? 'O' : 'X';
     const candidates = getCandidateMoves(board, 2);
     if (candidates.length === 0) return null;
-    if (candidates.length === 1) {
-      return { row: candidates[0][0], col: candidates[0][1] };
-    }
+    if (candidates.length === 1) return { row: candidates[0][0], col: candidates[0][1] };
 
-    const ranked = scoreCandidates(board, candidates, aiSymbol, rule, 1.08);
+    const isMaster = difficulty === 'master';
+    const ranked = scoreCandidates(board, candidates, aiSymbol, rule, isMaster ? 1.12 : 1.08, isMaster);
 
-    // Immediate winning move
+    // 1. Immediate win
     for (const m of ranked) {
       if (m.atk >= 1000000) return { row: m.r, col: m.c };
     }
-
-    // Immediate must-block move (opponent has 4)
+    // 2. Immediate must-block (opponent 4)
     if (difficulty !== 'easy' || Math.random() > 0.2) {
       for (const m of ranked) {
         if (m.def >= 1000000) return { row: m.r, col: m.c };
@@ -235,38 +282,82 @@
     }
 
     if (difficulty === 'medium') {
-      // Slight variety among near-equal top moves
       const bestScore = ranked[0].score;
       const topPool = ranked.filter((m) => m.score >= bestScore * 0.92).slice(0, 3);
       const pick = topPool[Math.floor(Math.random() * topPool.length)];
       return { row: pick.r, col: pick.c };
     }
 
-    // Hard: tactical shortcut for open-4, else depth-2 minimax on top 10 candidates
-    if (ranked[0].atk >= 80000) {
-      return { row: ranked[0].r, col: ranked[0].c };
+    // Immediate unstoppable open-4 or double-threat shortcut
+    for (const m of ranked) {
+      if (m.atk >= 100000) return { row: m.r, col: m.c };
     }
-
-    const topCandidates = ranked.slice(0, 10);
-    let bestMove = topCandidates[0];
-    let bestVal = -Infinity;
-
-    for (const move of topCandidates) {
-      board[move.r][move.c] = aiSymbol;
-      const val = minimax(board, 2, -Infinity, Infinity, false, aiSymbol, oppSymbol, rule);
-      board[move.r][move.c] = null;
-      // Tie-break with static heuristic
-      const combined = val + move.score * 0.001;
-      if (combined > bestVal) {
-        bestVal = combined;
-        bestMove = move;
+    if (isMaster) {
+      for (const m of ranked) {
+        if (m.def >= 100000) return { row: m.r, col: m.c };
       }
     }
 
-    return { row: bestMove.r, col: bestMove.c };
+    if (difficulty === 'hard') {
+      const topCandidates = ranked.slice(0, 10);
+      const opts = { branchWidth: 8, includeGaps: false, tt: null, deadline: 0, aborted: false };
+      let bestMove = topCandidates[0];
+      let bestVal = -Infinity;
+      for (const move of topCandidates) {
+        board[move.r][move.c] = aiSymbol;
+        const val = minimax(board, 2, -Infinity, Infinity, false, aiSymbol, oppSymbol, rule, opts);
+        board[move.r][move.c] = null;
+        const combined = val + move.score * 0.001;
+        if (combined > bestVal) {
+          bestVal = combined;
+          bestMove = move;
+        }
+      }
+      return { row: bestMove.r, col: bestMove.c };
+    }
+
+    // MASTER LEVEL: Iterative Deepening (depth 2 -> 3 -> 4) with Transposition Table & 650ms budget
+    const deadline = performance.now() + 650;
+    const tt = new Map();
+    const rootCandidates = ranked.slice(0, 14);
+    let bestOverall = rootCandidates[0];
+
+    for (let depth = 2; depth <= 4; depth++) {
+      const opts = { branchWidth: depth >= 4 ? 8 : 11, includeGaps: true, tt, deadline, aborted: false };
+      let iterBest = rootCandidates[0];
+      let iterBestVal = -Infinity;
+      let alpha = -Infinity;
+
+      for (const move of rootCandidates) {
+        board[move.r][move.c] = aiSymbol;
+        const val = minimax(board, depth - 1, alpha, Infinity, false, aiSymbol, oppSymbol, rule, opts);
+        board[move.r][move.c] = null;
+        if (opts.aborted) break;
+        const combined = val + move.score * 0.001;
+        if (combined > iterBestVal) {
+          iterBestVal = combined;
+          iterBest = move;
+        }
+        if (val > alpha) alpha = val;
+        if (val >= 850000) break; // Forced win found
+      }
+
+      if (!opts.aborted) {
+        bestOverall = iterBest;
+        // Put best move first for next deeper iteration (PV move ordering)
+        const idx = rootCandidates.indexOf(iterBest);
+        if (idx > 0) {
+          rootCandidates.splice(idx, 1);
+          rootCandidates.unshift(iterBest);
+        }
+        if (iterBestVal >= 850000) break;
+      } else {
+        break;
+      }
+    }
+
+    return { row: bestOverall.r, col: bestOverall.c };
   }
 
-  root.CaroAI = {
-    computeBestMove,
-  };
+  root.CaroAI = { computeBestMove };
 })(window);

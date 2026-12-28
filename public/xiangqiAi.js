@@ -4,14 +4,13 @@
   const PIECE_VALUES = {
     K: 10000,
     R: 900,
-    C: 450,
-    H: 400,
-    E: 200,
-    A: 200,
+    C: 460,
+    H: 410,
+    E: 210,
+    A: 210,
     P: 100,
   };
 
-  // Positional bonuses (from Red's perspective: row 0 is enemy back rank, row 9 is own back rank)
   const PAWN_BONUS = [
     [9, 9, 9, 11, 13, 11, 9, 9, 9],
     [19, 24, 34, 42, 44, 42, 34, 24, 19],
@@ -46,7 +45,7 @@
     [0, 0, 0, 2, 8, 2, 0, 0, 0],
     [-2, 0, 4, 2, 6, 2, 4, 0, -2],
     [0, 0, 0, 2, 4, 2, 0, 0, 0],
-    [4, 0, 8, 6, 10, 6, 8, 0, 4],
+    [4, 0, 8, 6, 12, 6, 8, 0, 4],
     [0, 2, 4, 6, 6, 6, 4, 2, 0],
     [0, 0, 2, 6, 6, 6, 2, 0, 0],
   ];
@@ -97,60 +96,162 @@
     });
   }
 
-  function minimax(board, depth, alpha, beta, maximizing, aiColor) {
+  function boardHash(board, maximizing) {
+    let s = maximizing ? '1' : '0';
+    for (let r = 0; r < XQ.ROWS; r++) {
+      for (let c = 0; c < XQ.COLS; c++) {
+        s += board[r][c] || '..';
+      }
+    }
+    return s;
+  }
+
+  // Quiescence search: resolve tactical captures at leaf nodes so Master AI doesn't blunder into recaptures
+  function quiesce(board, alpha, beta, maximizing, aiColor, qDepth, ctx) {
+    if (ctx.deadline && performance.now() > ctx.deadline) {
+      ctx.aborted = true;
+      return 0;
+    }
+    const standPat = evaluateBoard(board, aiColor);
+    if (qDepth <= 0) return standPat;
+
+    if (maximizing) {
+      if (standPat >= beta) return beta;
+      if (standPat > alpha) alpha = standPat;
+    } else {
+      if (standPat <= alpha) return alpha;
+      if (standPat < beta) beta = standPat;
+    }
+
+    const turnColor = maximizing ? aiColor : XQ.opponentOf(aiColor);
+    const captures = XQ.getAllLegalMoves(board, turnColor).filter((m) => m.captured);
+    if (captures.length === 0) return standPat;
+    orderMoves(captures);
+
+    if (maximizing) {
+      for (const m of captures) {
+        board[m.toRow][m.toCol] = m.piece;
+        board[m.fromRow][m.fromCol] = null;
+        const val = quiesce(board, alpha, beta, false, aiColor, qDepth - 1, ctx);
+        board[m.fromRow][m.fromCol] = m.piece;
+        board[m.toRow][m.toCol] = m.captured;
+        if (ctx.aborted) return 0;
+        if (val >= beta) return beta;
+        if (val > alpha) alpha = val;
+      }
+      return alpha;
+    } else {
+      for (const m of captures) {
+        board[m.toRow][m.toCol] = m.piece;
+        board[m.fromRow][m.fromCol] = null;
+        const val = quiesce(board, alpha, beta, true, aiColor, qDepth - 1, ctx);
+        board[m.fromRow][m.fromCol] = m.piece;
+        board[m.toRow][m.toCol] = m.captured;
+        if (ctx.aborted) return 0;
+        if (val <= alpha) return alpha;
+        if (val < beta) beta = val;
+      }
+      return beta;
+    }
+  }
+
+  function minimax(board, depth, alpha, beta, maximizing, aiColor, ctx) {
+    if (ctx && ctx.deadline && performance.now() > ctx.deadline) {
+      ctx.aborted = true;
+      return 0;
+    }
+
+    const ttKey = ctx && ctx.tt ? `${boardHash(board, maximizing)}|${depth}` : null;
+    if (ttKey && ctx.tt.has(ttKey)) return ctx.tt.get(ttKey);
+
     const turnColor = maximizing ? aiColor : XQ.opponentOf(aiColor);
     const moves = XQ.getAllLegalMoves(board, turnColor);
 
     if (moves.length === 0) {
-      // Checkmate or stalemate = loss for side to move
       return maximizing ? -90000 - depth * 100 : 90000 + depth * 100;
     }
 
     if (depth === 0) {
-      return evaluateBoard(board, aiColor);
+      return ctx && ctx.useQuiesce
+        ? quiesce(board, alpha, beta, maximizing, aiColor, 3, ctx)
+        : evaluateBoard(board, aiColor);
     }
 
     orderMoves(moves);
 
-    if (maximizing) {
-      let best = -Infinity;
-      for (const m of moves) {
-        board[m.toRow][m.toCol] = m.piece;
-        board[m.fromRow][m.fromCol] = null;
-        const val = minimax(board, depth - 1, alpha, beta, false, aiColor);
-        board[m.fromRow][m.fromCol] = m.piece;
-        board[m.toRow][m.toCol] = m.captured;
+    let best = maximizing ? -Infinity : Infinity;
+    for (const m of moves) {
+      board[m.toRow][m.toCol] = m.piece;
+      board[m.fromRow][m.fromCol] = null;
+      const val = minimax(board, depth - 1, alpha, beta, !maximizing, aiColor, ctx);
+      board[m.fromRow][m.fromCol] = m.piece;
+      board[m.toRow][m.toCol] = m.captured;
+      if (ctx && ctx.aborted) return 0;
+
+      if (maximizing) {
         if (val > best) best = val;
         if (val > alpha) alpha = val;
-        if (beta <= alpha) break;
-      }
-      return best;
-    } else {
-      let best = Infinity;
-      for (const m of moves) {
-        board[m.toRow][m.toCol] = m.piece;
-        board[m.fromRow][m.fromCol] = null;
-        const val = minimax(board, depth - 1, alpha, beta, true, aiColor);
-        board[m.fromRow][m.fromCol] = m.piece;
-        board[m.toRow][m.toCol] = m.captured;
+      } else {
         if (val < best) best = val;
         if (val < beta) beta = val;
-        if (beta <= alpha) break;
       }
-      return best;
+      if (beta <= alpha) break;
     }
+
+    if (ttKey && ctx.tt.size < 35000) ctx.tt.set(ttKey, best);
+    return best;
   }
 
   function computeBestMove(board, aiColor, difficulty = 'medium') {
     const moves = XQ.getAllLegalMoves(board, aiColor);
     if (moves.length === 0) return null;
-
     orderMoves(moves);
-    const depth = difficulty === 'hard' ? 2 : difficulty === 'medium' ? 1 : 0;
 
+    if (difficulty === 'master') {
+      const deadline = performance.now() + 750;
+      const tt = new Map();
+      let bestMove = moves[0];
+
+      // Iterative deepening depth 2 -> 3 -> 4 with quiescence search
+      for (let depth = 2; depth <= 4; depth++) {
+        const ctx = { deadline, aborted: false, tt, useQuiesce: true };
+        let iterBest = moves[0];
+        let iterVal = -Infinity;
+        let alpha = -Infinity;
+
+        for (const m of moves) {
+          board[m.toRow][m.toCol] = m.piece;
+          board[m.fromRow][m.fromCol] = null;
+          const val = minimax(board, depth - 1, alpha, Infinity, false, aiColor, ctx);
+          board[m.fromRow][m.fromCol] = m.piece;
+          board[m.toRow][m.toCol] = m.captured;
+          if (ctx.aborted) break;
+          if (val > iterVal) {
+            iterVal = val;
+            iterBest = m;
+          }
+          if (val > alpha) alpha = val;
+          if (val >= 85000) break; // Checkmate found
+        }
+
+        if (!ctx.aborted) {
+          bestMove = iterBest;
+          const idx = moves.indexOf(iterBest);
+          if (idx > 0) {
+            moves.splice(idx, 1);
+            moves.unshift(iterBest);
+          }
+          if (iterVal >= 85000) break;
+        } else {
+          break;
+        }
+      }
+      return bestMove;
+    }
+
+    const depth = difficulty === 'hard' ? 2 : difficulty === 'medium' ? 1 : 0;
     const scored = [];
     let alpha = -Infinity;
-    const beta = Infinity;
 
     for (const m of moves) {
       board[m.toRow][m.toCol] = m.piece;
@@ -158,16 +259,14 @@
       const val =
         depth === 0
           ? evaluateBoard(board, aiColor) + (Math.random() * 40 - 20)
-          : minimax(board, depth, alpha, beta, false, aiColor);
+          : minimax(board, depth, alpha, Infinity, false, aiColor, null);
       board[m.fromRow][m.fromCol] = m.piece;
       board[m.toRow][m.toCol] = m.captured;
-
       scored.push({ move: m, val });
       if (val > alpha) alpha = val;
     }
 
     scored.sort((a, b) => b.val - a.val);
-
     if (difficulty === 'easy') {
       const pool = scored.slice(0, Math.min(5, scored.length));
       return pool[Math.floor(Math.random() * pool.length)].move;
@@ -180,7 +279,5 @@
     return scored[0].move;
   }
 
-  root.XiangqiAI = {
-    computeBestMove,
-  };
+  root.XiangqiAI = { computeBestMove };
 })(window);

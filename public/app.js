@@ -1067,6 +1067,7 @@
   function difficultyLabel(diff) {
     if (diff === 'easy') return 'Dễ';
     if (diff === 'hard') return 'Khó';
+    if (diff === 'master') return 'Đại Kiện Tướng';
     return 'Trung bình';
   }
 
