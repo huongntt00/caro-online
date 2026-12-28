@@ -74,6 +74,13 @@
     legendary: { label: 'Huyền Thoại', cls: 'rar-legendary' },
   };
 
+  function getLocalDateKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
   let save = {
     coins: 1000,
     tapLevel: 1,
@@ -83,7 +90,7 @@
     currentProgress: 0,
     collection: {}, // petId -> count
     equippedPetId: null, // epic or legendary pet roaming background
-    lastIncomeTs: Date.now(),
+    lastRewardDate: getLocalDateKey(),
     redeemedCodes: [],
   };
 
@@ -98,7 +105,9 @@
         save = {
           ...save,
           ...parsed,
+          coins: Math.floor(Number(parsed.coins ?? save.coins)),
           collection: parsed.collection || {},
+          lastRewardDate: parsed.lastRewardDate || getLocalDateKey(),
           redeemedCodes: Array.isArray(parsed.redeemedCodes) ? parsed.redeemedCodes : [],
         };
       }
@@ -142,20 +151,29 @@
     return total;
   }
 
-  function applyAccruedDailyCoins() {
-    const now = Date.now();
-    if (!save.lastIncomeTs || save.lastIncomeTs > now) {
-      save.lastIncomeTs = now;
+  function checkDailyReward() {
+    const today = getLocalDateKey();
+    if (!save.lastRewardDate) {
+      save.lastRewardDate = today;
+      persistSave();
       return;
     }
-    const elapsedMs = now - save.lastIncomeTs;
-    const cpd = getCoinsPerDay();
-    if (cpd > 0 && elapsedMs > 0) {
-      // Cap offline accrual at 7 days
-      const cappedMs = Math.min(elapsedMs, 7 * 86400000);
-      save.coins += (cpd / 86400000) * cappedMs;
+    if (today > save.lastRewardDate) {
+      const prevMs = new Date(`${save.lastRewardDate}T00:00:00`).getTime();
+      const todayMs = new Date(`${today}T00:00:00`).getTime();
+      const daysPassed = Math.max(1, Math.min(7, Math.round((todayMs - prevMs) / 86400000)));
+      const cpd = getCoinsPerDay();
+      save.lastRewardDate = today;
+      if (cpd > 0) {
+        const reward = cpd * daysPassed;
+        save.coins += reward;
+        persistSave();
+        renderAll();
+        toastFn(`Chào ngày mới! Thú cưng tặng bạn +${reward.toLocaleString('vi-VN')} Xu!`);
+      } else {
+        persistSave();
+      }
     }
-    save.lastIncomeTs = now;
   }
 
   function rollPet(egg) {
@@ -423,23 +441,9 @@
       });
     }
 
-    // Apply any offline daily income earned since last visit
-    applyAccruedDailyCoins();
-    persistSave();
-
-    // Accrue daily income smoothly every 5 seconds while open
-    setInterval(() => {
-      const cpd = getCoinsPerDay();
-      if (cpd > 0) {
-        applyAccruedDailyCoins();
-        persistSave();
-        const cText = Math.floor(save.coins).toLocaleString('vi-VN');
-        if (dom.coinsEl) dom.coinsEl.textContent = cText;
-        if (dom.topbarCoinsEl) dom.topbarCoinsEl.textContent = cText;
-        if (dom.btnUpgradeTap) dom.btnUpgradeTap.disabled = save.coins < getTapUpgradeCost();
-        if (dom.btnUpgradeLuck) dom.btnUpgradeLuck.disabled = save.coins < getLuckUpgradeCost();
-      }
-    }, 5000);
+    // Grant daily reward ONLY when a new calendar day starts (no continuous ticking)
+    checkDailyReward();
+    setInterval(checkDailyReward, 60000);
 
     // Sync equipped rare pet on socket connect
     if (socketRef) {
