@@ -3,21 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cờ Caro Online — Đấu Trực Tuyến &amp; AI</title>
+  <title>Cờ Caro &amp; Cờ Tướng Online — Đấu Trực Tuyến &amp; AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
-      <div class="brand" id="brandHome" role="button" tabindex="0" aria-label="Về sảnh chính">
-        <span class="brand-mark" aria-hidden="true">
-          <span class="mark-x">X</span><span class="mark-o">O</span>
-        </span>
-        <span class="brand-title">Cờ Caro Online</span>
+      <div class="topbar-left">
+        <div class="brand" id="brandHome" role="button" tabindex="0" aria-label="Về sảnh chính">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="mark-x">X</span><span class="mark-o">O</span>
+          </span>
+          <span class="brand-title">Cờ Bàn Online</span>
+        </div>
+
+        <nav class="game-switcher" aria-label="Chọn trò chơi">
+          <button type="button" class="switcher-btn active" id="switchCaro" data-game="caro">Cờ Caro</button>
+          <button type="button" class="switcher-btn" id="switchXiangqi" data-game="xiangqi">Cờ Tướng</button>
+        </nav>
       </div>
 
       <div class="topbar-right">
@@ -36,8 +43,8 @@
     <main class="lobby-view" id="lobbyView">
       <section class="lobby-hero">
         <div class="lobby-hero-copy">
-          <h1>Đấu Cờ Caro 15×15 trực tuyến với bạn bè hoặc thử sức cùng AI</h1>
-          <p class="hero-sub">Tạo phòng gửi link trong 1 giây, ghép trận ngẫu nhiên, hỗ trợ luật chặn 2 đầu chuẩn Việt Nam.</p>
+          <h1 id="lobbyHeadline">Đấu Cờ Caro 15×15 trực tuyến với bạn bè hoặc thử sức cùng AI</h1>
+          <p class="hero-sub" id="lobbySubhead">Tạo phòng gửi link trong 1 giây, ghép trận ngẫu nhiên, hỗ trợ luật chặn 2 đầu chuẩn Việt Nam.</p>
         </div>
 
         <div class="player-identity-box">
@@ -57,7 +64,7 @@
         <!-- Primary Online Column -->
         <section class="panel panel-online">
           <div class="panel-head">
-            <h2>Chơi Trực Tuyến</h2>
+            <h2 id="onlinePanelTitle">Chơi Cờ Caro Trực Tuyến</h2>
             <span class="pill-accent" id="onlineCountPill">0 người trực tuyến</span>
           </div>
 
@@ -65,7 +72,7 @@
           <div class="online-actions-row">
             <div class="action-card">
               <h3>Ghép trận nhanh</h3>
-              <p class="muted">Tự động tìm đối thủ đang chờ theo luật bạn chọn.</p>
+              <p class="muted" id="quickMatchDesc">Tự động tìm đối thủ đang chờ theo luật bạn chọn.</p>
               <div class="inline-controls">
                 <select id="quickRuleSelect" class="select-input" aria-label="Luật ghép nhanh">
                   <option value="block2">Luật chặn 2 đầu (VN)</option>
@@ -82,7 +89,7 @@
 
             <div class="action-card">
               <h3>Vào phòng bằng mã</h3>
-              <p class="muted">Nhập mã 6 ký tự từ bạn bè để vào bàn ngay.</p>
+              <p class="muted">Nhập mã 6 ký tự từ bạn bè để vào bàn ngay (hỗ trợ cả Caro &amp; Cờ Tướng).</p>
               <form id="joinRoomForm" class="inline-controls">
                 <input
                   type="text"
@@ -100,9 +107,9 @@
 
           <!-- Create Room -->
           <div class="create-room-box">
-            <h3>Tạo phòng mới</h3>
+            <h3 id="createRoomTitle">Tạo phòng Cờ Caro mới</h3>
             <div class="create-room-fields">
-              <div class="field-group">
+              <div class="field-group" id="createRuleGroup">
                 <label for="createRuleSelect" class="field-label">Luật thắng</label>
                 <select id="createRuleSelect" class="select-input">
                   <option value="block2">Chặn 2 đầu (Caro VN)</option>
@@ -115,6 +122,8 @@
                   <option value="30" selected>30 giây</option>
                   <option value="15">15 giây (Chớp)</option>
                   <option value="60">60 giây</option>
+                  <option value="120">2 phút</option>
+                  <option value="300">5 phút</option>
                   <option value="0">Không giới hạn</option>
                 </select>
               </div>
@@ -154,7 +163,7 @@
                   <option value="hard">Khó — Tính sâu (Minimax)</option>
                 </select>
               </div>
-              <div class="field-group">
+              <div class="field-group" id="aiRuleGroup">
                 <label for="aiRuleSelect" class="field-label">Luật chơi</label>
                 <select id="aiRuleSelect" class="select-input">
                   <option value="block2">Chặn 2 đầu (Caro VN)</option>
@@ -164,8 +173,8 @@
               <div class="field-group">
                 <label for="aiSideSelect" class="field-label">Quân của bạn</label>
                 <select id="aiSideSelect" class="select-input">
-                  <option value="X">Quân X (Đi trước)</option>
-                  <option value="O">Quân O (Đi sau)</option>
+                  <option value="first">Quân X (Đi trước)</option>
+                  <option value="second">Quân O (Đi sau)</option>
                 </select>
               </div>
               <button type="button" class="btn btn-secondary full-width" id="btnStartAI">Bắt đầu đấu AI</button>
@@ -178,7 +187,7 @@
             </div>
             <p class="muted">Chơi đối kháng trực tiếp cùng bạn bè ngồi cạnh.</p>
             <div class="stack-fields">
-              <div class="field-group">
+              <div class="field-group" id="localRuleGroup">
                 <label for="localRuleSelect" class="field-label">Luật chơi</label>
                 <select id="localRuleSelect" class="select-input">
                   <option value="block2">Chặn 2 đầu (Caro VN)</option>
@@ -197,27 +206,28 @@
       <section class="board-column">
         <!-- Players HUD -->
         <div class="hud-bar">
-          <div class="player-card" id="cardPlayerX">
-            <div class="piece-badge piece-x">X</div>
+          <div class="player-card" id="cardPlayer1">
+            <div class="piece-badge piece-x" id="badgePlayer1">X</div>
             <div class="player-meta">
-              <div class="player-name" id="namePlayerX">Người chơi X</div>
-              <div class="player-role" id="rolePlayerX">Đi trước</div>
+              <div class="player-name" id="namePlayer1">Người chơi 1</div>
+              <div class="player-role" id="rolePlayer1">Đi trước</div>
             </div>
-            <div class="player-score mono" id="scorePlayerX">0</div>
+            <div class="player-score mono" id="scorePlayer1">0</div>
           </div>
 
           <div class="turn-center">
             <div class="turn-status" id="turnStatusText">Đang chờ...</div>
+            <div class="check-badge hidden" id="checkBadge">CHIẾU TƯỚNG!</div>
             <div class="timer-pill mono hidden" id="turnTimerPill">30s</div>
           </div>
 
-          <div class="player-card player-card-right" id="cardPlayerO">
-            <div class="player-score mono" id="scorePlayerO">0</div>
+          <div class="player-card player-card-right" id="cardPlayer2">
+            <div class="player-score mono" id="scorePlayer2">0</div>
             <div class="player-meta">
-              <div class="player-name" id="namePlayerO">Đang chờ đối thủ...</div>
-              <div class="player-role" id="rolePlayerO">Đi sau</div>
+              <div class="player-name" id="namePlayer2">Đang chờ đối thủ...</div>
+              <div class="player-role" id="rolePlayer2">Đi sau</div>
             </div>
-            <div class="piece-badge piece-o">O</div>
+            <div class="piece-badge piece-o" id="badgePlayer2">O</div>
           </div>
         </div>
 
@@ -233,8 +243,8 @@
         <!-- Game Result Banner -->
         <div class="result-banner hidden" id="resultBanner" role="status" aria-live="polite">
           <div class="result-copy">
-            <strong id="resultTitle">X giành chiến thắng!</strong>
-            <span id="resultSubtitle" class="muted">Đủ 5 quân liên tiếp.</span>
+            <strong id="resultTitle">Chiến thắng!</strong>
+            <span id="resultSubtitle" class="muted"></span>
           </div>
           <div class="banner-btns">
             <button type="button" class="btn btn-primary btn-sm" id="btnRematchBanner">Chơi ván mới</button>
@@ -242,13 +252,36 @@
           </div>
         </div>
 
-        <!-- 15x15 Caro Board -->
-        <div class="board-stage">
+        <!-- 15x15 CARO BOARD -->
+        <div class="board-stage" id="caroStage">
           <div class="board-frame">
             <div class="coord-top" id="coordTop" aria-hidden="true"></div>
             <div class="board-middle-row">
               <div class="coord-left" id="coordLeft" aria-hidden="true"></div>
               <div class="caro-board" id="caroBoard" role="grid" aria-label="Bàn cờ Caro 15 nhân 15"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 9x10 XIANGQI (CỜ TƯỚNG) BOARD -->
+        <div class="board-stage hidden" id="xiangqiStage">
+          <div class="xq-wrapper">
+            <div class="xq-board-frame">
+              <div class="xq-board-inner" id="xqBoardInner">
+                <svg class="xq-svg-grid" id="xqSvgGrid" viewBox="0 0 900 1000" aria-hidden="true"></svg>
+                <div class="xq-grid" id="xqGrid" role="grid" aria-label="Bàn cờ Tướng 9 cột 10 hàng"></div>
+              </div>
+            </div>
+
+            <div class="xq-captured-bar">
+              <div class="captured-row">
+                <span class="captured-label red">Đỏ đã ăn:</span>
+                <div class="captured-pieces" id="capturedByRed"></div>
+              </div>
+              <div class="captured-row">
+                <span class="captured-label black">Đen đã ăn:</span>
+                <div class="captured-pieces" id="capturedByBlack"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -286,7 +319,7 @@
         <div class="side-card side-card-grow">
           <div class="tab-bar" role="tablist">
             <button type="button" class="tab-btn active" id="tabChat" role="tab" aria-selected="true">Trò chuyện</button>
-            <button type="button" class="tab-btn" id="tabHistory" role="tab" aria-selected="false">Lịch sử nước (<span id="moveCountBadge">0</span>)</button>
+            <button type="button" class="tab-btn" id="tabHistory" role="tab" aria-selected="false">Lịch sử (<span id="moveCountBadge">0</span>)</button>
           </div>
 
           <!-- Chat Panel -->
@@ -328,21 +361,26 @@
   <!-- Rules Modal (Native HTML Dialog) -->
   <dialog class="modal-dialog" id="rulesDialog">
     <div class="modal-header">
-      <h2>Luật chơi Cờ Caro</h2>
+      <h2>Luật chơi Cờ Caro &amp; Cờ Tướng</h2>
       <button type="button" class="icon-btn" id="btnCloseRules" aria-label="Đóng">Đóng</button>
     </div>
     <div class="modal-body">
-      <p><strong>Bàn cờ tiêu chuẩn 15×15:</strong> Quân <strong>X</strong> (đỏ) luôn đi trước, quân <strong>O</strong> (xanh) đi sau. Hai người chơi luân phiên đặt 1 quân vào ô trống.</p>
-      <p><strong>Luật chặn 2 đầu (Caro Việt Nam):</strong> Người chơi tạo được hàng 5 quân liên tiếp (ngang, dọc hoặc chéo) sẽ thắng, <em>trừ trường hợp</em> cả 2 đầu của hàng 5 đó đều bị quân đối phương chặn kín.</p>
-      <p><strong>Luật tự do (Freestyle Gomoku):</strong> Bất kỳ ai tạo được 5 quân liên tiếp trở lên theo hàng ngang, dọc hoặc chéo sẽ thắng ngay lập tức.</p>
-      <p><strong>Phòng Online:</strong> Bạn có thể tạo phòng rồi nhấn <em>Link mời</em> để gửi URL cho bạn bè vào thẳng bàn đấu, hoặc dùng <em>Ghép trận nhanh</em>.</p>
+      <h3 class="modal-section-title">1. Cờ Caro (15×15)</h3>
+      <p><strong>Luật chặn 2 đầu (Việt Nam):</strong> Tạo đủ 5 quân liên tiếp (ngang, dọc, chéo) sẽ thắng, <em>trừ khi</em> cả 2 đầu hàng 5 đều bị quân đối phương chặn kín.</p>
+      <p><strong>Luật tự do:</strong> Đủ 5 quân liên tiếp trở lên là thắng ngay.</p>
+
+      <h3 class="modal-section-title">2. Cờ Tướng (Xiangqi 9×10)</h3>
+      <p><strong>Bên Đỏ (帥) đi trước, Bên Đen (將) đi sau.</strong> Đầy đủ luật chuẩn: cản chân Mã, cản mắt Tượng, Pháo ăn quân phải có 1 quân ngòi, Tốt qua sông đi ngang, và <strong>luật lộ mặt Tướng</strong> (hai Tướng không được đối mặt trực tiếp trên cùng cột).</p>
+      <p><strong>Chiến thắng:</strong> Chiếu bí Tướng đối phương hoặc khiến đối phương không còn nước đi hợp lệ.</p>
     </div>
   </dialog>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/gameLogic.js"></script>
+  <script src="/shared/xiangqiLogic.js"></script>
   <script src="/audio.js"></script>
   <script src="/ai.js"></script>
+  <script src="/xiangqiAi.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

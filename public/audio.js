@@ -15,16 +15,15 @@
     return ctx;
   }
 
-  function playStone(isX) {
+  function playStone(isFirstSide) {
     const audio = ensureContext();
     if (!audio) return;
     const now = audio.currentTime;
 
-    // Crisp wooden stone tap
     const osc = audio.createOscillator();
     const gain = audio.createGain();
     osc.type = 'triangle';
-    const baseFreq = isX ? 520 : 420;
+    const baseFreq = isFirstSide ? 520 : 420;
     osc.frequency.setValueAtTime(baseFreq, now);
     osc.frequency.exponentialRampToValueAtTime(120, now + 0.055);
 
@@ -35,6 +34,45 @@
     gain.connect(audio.destination);
     osc.start(now);
     osc.stop(now + 0.07);
+  }
+
+  function playCapture() {
+    const audio = ensureContext();
+    if (!audio) return;
+    const now = audio.currentTime;
+
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(280, now);
+    osc.frequency.exponentialRampToValueAtTime(75, now + 0.09);
+
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+    osc.connect(gain);
+    gain.connect(audio.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  function playCheck() {
+    const audio = ensureContext();
+    if (!audio) return;
+    const now = audio.currentTime;
+    [660, 880].forEach((freq, i) => {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = 'sine';
+      const t = now + i * 0.08;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(gain);
+      gain.connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
   }
 
   function playWin() {
@@ -97,6 +135,8 @@
 
   root.CaroAudio = {
     playStone,
+    playCapture,
+    playCheck,
     playWin,
     playLose,
     playChat,
