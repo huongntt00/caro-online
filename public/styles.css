@@ -1098,9 +1098,26 @@ body {
   margin-top: 1px;
 }
 
-.xq-cell.selected .xq-piece {
+.xq-cell.selected .xq-piece,
+.xq-cell.ai-picked .xq-piece {
   transform: translateY(-3px) scale(1.08);
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5), 0 0 0 3px #f59e0b;
+}
+
+.xq-moving-piece {
+  position: absolute;
+  z-index: 15;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.xq-moving-piece .xq-piece {
+  box-shadow: 0 12px 22px rgba(0, 0, 0, 0.55);
+  transform: scale(1.06);
 }
 
 .xq-cell.in-check .xq-piece {

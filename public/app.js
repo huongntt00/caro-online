@@ -30,6 +30,8 @@
     inCheck: null,
     xqSelected: null, // [r, c]
     xqLegalTargets: [], // [[r, c], ...]
+    xqAiPicked: null, // [r, c] highlighted briefly before AI slides
+    xqAnimating: false,
     players: {
       X: { name: 'Người chơi X', score: 0 },
       O: { name: 'Người chơi O', score: 0 },
@@ -130,6 +132,7 @@
     caroBoard: document.getElementById('caroBoard'),
 
     xiangqiStage: document.getElementById('xiangqiStage'),
+    xqBoardInner: document.getElementById('xqBoardInner'),
     xqSvgGrid: document.getElementById('xqSvgGrid'),
     xqGrid: document.getElementById('xqGrid'),
     capturedByRed: document.getElementById('capturedByRed'),
@@ -388,6 +391,58 @@
     return isXiangqiFlipped() ? [XQ.ROWS - 1 - vr, XQ.COLS - 1 - vc] : [vr, vc];
   }
 
+  function boardToViewCoord(br, bc) {
+    return isXiangqiFlipped() ? [XQ.ROWS - 1 - br, XQ.COLS - 1 - bc] : [br, bc];
+  }
+
+  function animateXiangqiSlide(piece, fromRow, fromCol, toRow, toCol, durationMs, onDone) {
+    if (!els.xqBoardInner || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onDone();
+      return;
+    }
+
+    const [fvr, fvc] = boardToViewCoord(fromRow, fromCol);
+    const [tvr, tvc] = boardToViewCoord(toRow, toCol);
+    const cellW = els.xqBoardInner.clientWidth / XQ.COLS;
+    const cellH = els.xqBoardInner.clientHeight / XQ.ROWS;
+    if (!cellW || !cellH) {
+      onDone();
+      return;
+    }
+
+    // Hide source piece while flying
+    const srcCell = xqCellNodes[fvr]?.[fvc];
+    const srcPieceEl = srcCell ? srcCell.querySelector('.xq-piece') : null;
+    if (srcPieceEl) srcPieceEl.style.visibility = 'hidden';
+
+    const info = XQ.PIECE_LABELS[piece];
+    const colorCls = piece[0] === 'r' ? 'red' : 'black';
+    const flyer = document.createElement('div');
+    flyer.className = 'xq-moving-piece';
+    flyer.style.width = `${cellW}px`;
+    flyer.style.height = `${cellH}px`;
+    flyer.style.left = '0';
+    flyer.style.top = '0';
+    flyer.style.transitionDuration = `${durationMs}ms`;
+    flyer.style.transform = `translate3d(${fvc * cellW}px, ${fvr * cellH}px, 0)`;
+    flyer.innerHTML = `<div class="xq-piece ${colorCls}"><span class="xq-piece-han">${info.han}</span><span class="xq-piece-vi">${info.vi}</span></div>`;
+
+    els.xqBoardInner.appendChild(flyer);
+    // Force layout flush before transitioning
+    flyer.getBoundingClientRect();
+    flyer.style.transform = `translate3d(${tvc * cellW}px, ${tvr * cellH}px, 0)`;
+
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      flyer.remove();
+      onDone();
+    };
+    flyer.addEventListener('transitionend', finish, { once: true });
+    setTimeout(finish, durationMs + 60);
+  }
+
   function createStoneSVG(symbol) {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
@@ -430,7 +485,7 @@
   }
 
   function canLocalUserMove() {
-    if (state.status !== 'playing') return false;
+    if (state.status !== 'playing' || state.xqAnimating) return false;
     if (state.mode === 'online') return state.turn === state.mySymbol;
     if (state.mode === 'ai') return state.turn === state.mySymbol && !state.aiThinking;
     if (state.mode === 'local') return true;
@@ -479,6 +534,7 @@
     const lastMove = state.moves.length > 0 ? state.moves[state.moves.length - 1] : null;
     const legalSet = new Set(state.xqLegalTargets.map(([r, c]) => `${r},${c}`));
     const selKey = state.xqSelected ? `${state.xqSelected[0]},${state.xqSelected[1]}` : null;
+    const pickedKey = state.xqAiPicked ? `${state.xqAiPicked[0]},${state.xqAiPicked[1]}` : null;
 
     for (let vr = 0; vr < XQ.ROWS; vr++) {
       for (let vc = 0; vc < XQ.COLS; vc++) {
@@ -499,6 +555,7 @@
 
         const isLegal = legalSet.has(key);
         cell.classList.toggle('selected', selKey === key);
+        cell.classList.toggle('ai-picked', pickedKey === key);
         cell.classList.toggle('legal-move', isLegal && !piece);
         cell.classList.toggle('legal-capture', isLegal && Boolean(piece));
         cell.classList.toggle(
@@ -790,6 +847,8 @@
     state.aiThinking = false;
     state.xqSelected = null;
     state.xqLegalTargets = [];
+    state.xqAiPicked = null;
+    state.xqAnimating = false;
     els.arenaView.classList.add('hidden');
     els.lobbyView.classList.remove('hidden');
 
@@ -962,6 +1021,7 @@
 
     const [first, second] = sideKeys();
     const aiSymbol = state.mySymbol === first ? second : first;
+    const thinkDelay = state.gameType === 'xiangqi' ? 600 : 260;
 
     setTimeout(() => {
       if (state.mode !== 'ai' || state.status !== 'playing') {
@@ -970,10 +1030,34 @@
       }
       if (state.gameType === 'xiangqi') {
         const move = XiangqiAI.computeBestMove(state.board, aiSymbol, state.aiDifficulty);
-        state.aiThinking = false;
-        if (move) {
-          applyOfflineXiangqiMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
+        if (!move) {
+          state.aiThinking = false;
+          renderHUD();
+          return;
         }
+        // Step 1: Highlight the piece AI is about to move so the player's eye catches it
+        state.xqAiPicked = [move.fromRow, move.fromCol];
+        state.xqAnimating = true;
+        renderXiangqiBoard();
+
+        setTimeout(() => {
+          if (state.mode !== 'ai' || state.status !== 'playing') {
+            state.xqAiPicked = null;
+            state.xqAnimating = false;
+            state.aiThinking = false;
+            return;
+          }
+          // Step 2: Smoothly glide the piece from origin to destination
+          const piece = state.board[move.fromRow][move.fromCol];
+          state.xqAiPicked = null;
+          animateXiangqiSlide(piece, move.fromRow, move.fromCol, move.toRow, move.toCol, 420, () => {
+            state.xqAnimating = false;
+            state.aiThinking = false;
+            if (state.mode === 'ai' && state.status === 'playing') {
+              applyOfflineXiangqiMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
+            }
+          });
+        }, 340);
       } else {
         const move = CaroAI.computeBestMove(state.board, aiSymbol, state.aiDifficulty, state.rule);
         state.aiThinking = false;
@@ -981,7 +1065,7 @@
           applyOfflineCaroMove(move.row, move.col, aiSymbol);
         }
       }
-    }, 260);
+    }, thinkDelay);
   }
 
   function resetOfflineBoard() {
@@ -998,6 +1082,8 @@
     state.inCheck = null;
     state.xqSelected = null;
     state.xqLegalTargets = [];
+    state.xqAiPicked = null;
+    state.xqAnimating = false;
     state.aiThinking = false;
   }
 
