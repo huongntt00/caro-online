@@ -54,7 +54,9 @@
         <div class="user-badge-pill" id="userIdentityPill" title="Biệt danh ngẫu nhiên của bạn (cố định trong phiên)">
           <span class="user-badge-animal" id="userAnimalIcon" aria-hidden="true">🐾</span>
           <span class="user-badge-name" id="userDisplayName">Đang lấy tên...</span>
-          <span class="user-badge-coins mono" title="Số dư Xu của bạn">🪙 <span id="topbarCoins">1.000</span></span>
+          <button type="button" class="user-badge-coins mono" id="btnTopbarTopup" title="Bấm để mua thêm Xu">
+            🪙 <span id="topbarCoins">1.000</span> <span class="plus-xu">+</span>
+          </button>
         </div>
       </div>
     </header>
@@ -254,6 +256,7 @@
             <span class="muted small">Đã ấp nở</span>
             <strong class="mono" id="eggHatchedCount">0</strong>
           </div>
+          <button type="button" class="btn btn-primary wallet-buy-btn" id="btnOpenTopup">+ Mua thêm Xu</button>
         </div>
       </section>
 
@@ -517,6 +520,65 @@
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Top-up / Buy Coins Modal -->
+  <dialog class="modal-dialog" id="topupDialog">
+    <div class="modal-header">
+      <h2>🪙 Mua Thêm Xu — CôngTúaOnline</h2>
+      <button type="button" class="icon-btn" id="btnCloseTopup" aria-label="Đóng">Đóng</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted small" style="margin-top:0;">Chọn gói Xu muốn mua:</p>
+      <div class="topup-packages" id="topupPackages">
+        <button type="button" class="topup-pkg active" data-pkg="10k" data-xu="1000" data-price="10.000đ">
+          <span class="pkg-xu mono">🪙 1.000 Xu</span>
+          <span class="pkg-price">10.000đ</span>
+          <span class="pkg-sub muted">Gói cơ bản</span>
+        </button>
+        <button type="button" class="topup-pkg" data-pkg="20k" data-xu="2500" data-price="20.000đ">
+          <span class="pkg-badge">Lời +25%</span>
+          <span class="pkg-xu mono">🪙 2.500 Xu</span>
+          <span class="pkg-price">20.000đ</span>
+          <span class="pkg-sub muted">Tặng thêm 500 Xu</span>
+        </button>
+      </div>
+
+      <div class="topup-transfer-box">
+        <div class="topup-selected-summary">
+          <span>Gói đang chọn: <strong id="topupSummaryText">1.000 Xu — 10.000đ</strong></span>
+        </div>
+        <div class="topup-memo-row">
+          <div>
+            <div class="muted small">Nội dung chuyển khoản:</div>
+            <strong class="mono topup-memo-code" id="topupMemoText">CONGTUA 10K</strong>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btnCopyMemo">Sao chép</button>
+        </div>
+        <div class="topup-qr-slot" id="topupQrSlot">
+          <img src="/assets/qr-pay.png" alt="Mã QR chuyển khoản" class="topup-qr-img hidden" id="topupQrImg" />
+          <p class="muted small" id="topupQrHint" style="margin:0;">
+            Chuyển khoản theo gói đã chọn kèm đúng nội dung trên, sau đó liên hệ Admin <strong>CôngTúaOnline</strong> để nhận mã nạp Xu ngay lập tức.
+          </p>
+        </div>
+      </div>
+
+      <form class="redeem-form" id="redeemForm">
+        <label for="redeemCodeInput" class="field-label">Đã có mã nạp Xu? Nhập tại đây:</label>
+        <div class="inline-controls">
+          <input
+            type="text"
+            id="redeemCodeInput"
+            class="text-input mono uppercase"
+            maxlength="24"
+            placeholder="Nhập mã nạp Xu..."
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary btn-sm">Nhận Xu</button>
+        </div>
+        <p class="form-error hidden" id="redeemFeedback"></p>
+      </form>
+    </div>
+  </dialog>
+
   <!-- Rules Modal (Native HTML Dialog) -->
   <dialog class="modal-dialog" id="rulesDialog">
     <div class="modal-header">
@@ -549,7 +611,7 @@
   <script src="/chessAi.js"></script>
   <script src="/goAi.js"></script>
   <script src="/mascot.js?v=5"></script>
-  <script src="/eggGame.js?v=4"></script>
+  <script src="/eggGame.js?v=5"></script>
   <script src="/app.js?v=7"></script>
 </body>
 </html>

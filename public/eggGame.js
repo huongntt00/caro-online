@@ -84,6 +84,7 @@
     collection: {}, // petId -> count
     equippedPetId: null, // epic or legendary pet roaming background
     lastIncomeTs: Date.now(),
+    redeemedCodes: [],
   };
 
   let socketRef = null;
@@ -94,7 +95,12 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        save = { ...save, ...parsed, collection: parsed.collection || {} };
+        save = {
+          ...save,
+          ...parsed,
+          collection: parsed.collection || {},
+          redeemedCodes: Array.isArray(parsed.redeemedCodes) ? parsed.redeemedCodes : [],
+        };
       }
     } catch (_e) {}
   }
@@ -443,6 +449,111 @@
       if (socketRef.connected) {
         setTimeout(syncEquippedToServer, 300);
       }
+    }
+
+    // Top-up / Buy Coins modal wiring
+    const topupDialog = document.getElementById('topupDialog');
+    const btnOpenTopup = document.getElementById('btnOpenTopup');
+    const btnTopbarTopup = document.getElementById('btnTopbarTopup');
+    const btnCloseTopup = document.getElementById('btnCloseTopup');
+    const pkgBtns = Array.from(document.querySelectorAll('.topup-pkg'));
+    const topupSummaryText = document.getElementById('topupSummaryText');
+    const topupMemoText = document.getElementById('topupMemoText');
+    const btnCopyMemo = document.getElementById('btnCopyMemo');
+    const topupQrImg = document.getElementById('topupQrImg');
+    const redeemForm = document.getElementById('redeemForm');
+    const redeemCodeInput = document.getElementById('redeemCodeInput');
+    const redeemFeedback = document.getElementById('redeemFeedback');
+
+    let selectedPkg = { id: '10k', xu: 1000, price: '10.000đ' };
+
+    function updateTopupUI() {
+      const playerName =
+        (document.getElementById('userDisplayName')?.textContent || 'PLAYER').replace(/\s+/g, '');
+      if (topupSummaryText) {
+        topupSummaryText.textContent = `${selectedPkg.xu.toLocaleString('vi-VN')} Xu — ${selectedPkg.price}`;
+      }
+      if (topupMemoText) {
+        topupMemoText.textContent = `CONGTUA ${playerName} ${selectedPkg.id.toUpperCase()}`;
+      }
+    }
+
+    function openTopup() {
+      updateTopupUI();
+      if (redeemFeedback) redeemFeedback.classList.add('hidden');
+      if (topupDialog && typeof topupDialog.showModal === 'function') {
+        topupDialog.showModal();
+      }
+    }
+
+    if (topupQrImg) {
+      topupQrImg.addEventListener('load', () => topupQrImg.classList.remove('hidden'));
+      topupQrImg.addEventListener('error', () => topupQrImg.classList.add('hidden'));
+    }
+
+    if (btnOpenTopup) btnOpenTopup.addEventListener('click', openTopup);
+    if (btnTopbarTopup) btnTopbarTopup.addEventListener('click', openTopup);
+    if (btnCloseTopup) btnCloseTopup.addEventListener('click', () => topupDialog.close());
+    if (topupDialog) {
+      topupDialog.addEventListener('click', (e) => {
+        if (e.target === topupDialog) topupDialog.close();
+      });
+    }
+
+    pkgBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        pkgBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedPkg = {
+          id: btn.dataset.pkg,
+          xu: Number(btn.dataset.xu),
+          price: btn.dataset.price,
+        };
+        updateTopupUI();
+      });
+    });
+
+    if (btnCopyMemo) {
+      btnCopyMemo.addEventListener('click', () => {
+        if (!topupMemoText) return;
+        navigator.clipboard.writeText(topupMemoText.textContent).then(() => {
+          toastFn('Đã sao chép nội dung chuyển khoản!');
+        });
+      });
+    }
+
+    const REDEEM_CODES = {
+      CONGTUA10K: 1000,
+      CONGTUA20K: 2500,
+    };
+
+    if (redeemForm) {
+      redeemForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const code = (redeemCodeInput?.value || '').trim().toUpperCase();
+        if (!code) return;
+        const reward = REDEEM_CODES[code];
+        if (!reward) {
+          if (redeemFeedback) {
+            redeemFeedback.textContent = 'Mã nạp Xu không hợp lệ. Vui lòng kiểm tra lại.';
+            redeemFeedback.classList.remove('hidden');
+          }
+          return;
+        }
+        if (save.redeemedCodes.includes(code)) {
+          if (redeemFeedback) {
+            redeemFeedback.textContent = 'Bạn đã sử dụng mã này rồi.';
+            redeemFeedback.classList.remove('hidden');
+          }
+          return;
+        }
+        save.redeemedCodes.push(code);
+        adjustCoins(reward);
+        if (redeemCodeInput) redeemCodeInput.value = '';
+        if (redeemFeedback) redeemFeedback.classList.add('hidden');
+        if (topupDialog) topupDialog.close();
+        toastFn(`Nạp thành công +${reward.toLocaleString('vi-VN')} Xu!`);
+      });
     }
 
     renderAll();
