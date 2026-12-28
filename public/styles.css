@@ -156,6 +156,56 @@ body {
   }
 }
 
+.bg-visitor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  will-change: transform;
+  opacity: 0.78;
+}
+
+.visitor-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #e2e8f0;
+  background: rgba(15, 22, 19, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.visitor-tag.is-me {
+  color: #6ee7b7;
+  border-color: rgba(34, 197, 139, 0.55);
+}
+
+.visitor-animal {
+  font-size: 2.5rem;
+  line-height: 1;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+  --flip: 1;
+  animation: animalHop 0.65s ease-in-out infinite alternate;
+}
+
+@keyframes animalHop {
+  0% {
+    transform: scaleX(var(--flip)) translateY(0px) rotate(-5deg);
+  }
+  100% {
+    transform: scaleX(var(--flip)) translateY(-7px) rotate(5deg);
+  }
+}
+
 /* App Shell */
 .app-shell {
   position: relative;
@@ -1977,7 +2027,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.bg-mascot-img):not(.bg-princess-img):not(.princess-tag),
+  *:not(.bg-mascot-img):not(.bg-princess-img):not(.princess-tag):not(.visitor-animal):not(.visitor-tag),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;

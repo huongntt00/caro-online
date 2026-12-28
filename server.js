@@ -35,6 +35,64 @@ const VALID_GAMES = new Set(['caro', 'xiangqi', 'chess', 'go']);
 const rooms = new Map();
 let quickMatchQueue = [];
 
+const NICKNAME_POOL = [
+  'KhoaiLangBiếtKhóc',
+  'CủCảiCóRâu',
+  'ConTômThấtNghiệp',
+  'BúnĐậuBiếtBay',
+  'DépLàoCóƯớcMơ',
+  'QuảChuốiTrầmCảm',
+  'CụcMỡBiếtĐi',
+  'NồiCơmChạyTrốn',
+  'ẾchNgồiĐáyGiếngWifi',
+  'VịtKhôngBiếtBơi',
+  'GàĐiThiBằngLái',
+  'CáMậpĂnChay',
+  'HeoBiếtLàmThơ',
+  'ThằnLằnMấtDé',
+  'ConMuỗiCóBằng',
+  'SâuRómThấtTình',
+  'NãoĐểQuênNhà',
+  'ĐẹpTraiNhưngLàVịt',
+  'HômNayTôiLú',
+  'MẹBảoVềĂnCơm',
+  'KhôngPhảiNgườiĐâu',
+  'TôiLàCủKhoai',
+  'XinĐừngNhìnTôi',
+  'ĐangBậnNgáo',
+];
+
+const ANIMAL_POOL = [
+  '🐶', '🐱', '🐷', '🐔', '🐯', '🦁',
+  '🐕', '🐩', '🐰', '🦊', '🐻', '🐼',
+  '🦆', '🐸', '🐨', '🐹', '🐧', '🦝',
+];
+
+const onlineVisitors = new Map();
+
+function pickUniqueNickname() {
+  const used = new Set(Array.from(onlineVisitors.values()).map((v) => v.name));
+  const available = NICKNAME_POOL.filter((n) => !used.has(n));
+  if (available.length > 0) {
+    return available[Math.floor(Math.random() * available.length)];
+  }
+  const base = NICKNAME_POOL[Math.floor(Math.random() * NICKNAME_POOL.length)];
+  let n = 2;
+  while (used.has(`${base}${n}`)) n++;
+  return `${base}${n}`;
+}
+
+function pickCuteAnimal() {
+  const used = new Set(Array.from(onlineVisitors.values()).map((v) => v.animal));
+  const available = ANIMAL_POOL.filter((a) => !used.has(a));
+  const pool = available.length > 0 ? available : ANIMAL_POOL;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function broadcastVisitors() {
+  io.emit('visitorsUpdate', Array.from(onlineVisitors.values()));
+}
+
 function sideKeysFor(gameType) {
   if (gameType === 'xiangqi') return ['r', 'b'];
   if (gameType === 'chess') return ['w', 'b'];
@@ -282,8 +340,25 @@ function leaveCurrentRoom(socket) {
 }
 
 io.on('connection', (socket) => {
+  const visitor = {
+    id: socket.id,
+    name: pickUniqueNickname(),
+    animal: pickCuteAnimal(),
+  };
+  onlineVisitors.set(socket.id, visitor);
+  socket.emit('visitorAssigned', visitor);
+  broadcastVisitors();
   broadcastStats();
   broadcastPublicRooms();
+
+  socket.on('updateVisitorName', ({ name } = {}) => {
+    const cleaned = sanitizeName(name, '');
+    if (!cleaned) return;
+    const v = onlineVisitors.get(socket.id);
+    if (!v) return;
+    v.name = cleaned;
+    broadcastVisitors();
+  });
 
   socket.on('createRoom', (payload = {}, ack) => {
     leaveCurrentRoom(socket);
@@ -852,8 +927,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    onlineVisitors.delete(socket.id);
     removeFromQueue(socket.id);
     leaveCurrentRoom(socket);
+    broadcastVisitors();
     broadcastStats();
   });
 });

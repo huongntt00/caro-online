@@ -220,8 +220,7 @@
   }
 
   function loadSavedName() {
-    const saved = localStorage.getItem('caro_player_name');
-    els.playerNameInput.value = saved || `Kỳ thủ ${Math.floor(100 + Math.random() * 900)}`;
+    els.playerNameInput.value = 'Đang lấy biệt danh...';
   }
 
   // ===== LOBBY GAME SWITCHER =====
@@ -1748,6 +1747,16 @@
     socket.on('serverStats', ({ online }) => {
       els.onlineCountPill.textContent = `${online} người trực tuyến`;
     });
+    socket.on('visitorAssigned', (v) => {
+      if (v && v.name) {
+        els.playerNameInput.value = v.name;
+      }
+    });
+    socket.on('visitorsUpdate', (list) => {
+      if (window.BgRoamers) {
+        window.BgRoamers.syncVisitors(list, socket.id);
+      }
+    });
     socket.on('publicRooms', (list) => renderPublicRooms(list));
     socket.on('roomState', (room) => {
       if (state.mode === 'online') applyServerRoomState(room, false);
@@ -1790,8 +1799,15 @@
     });
   });
 
+  let nameUpdateTimer = null;
   els.playerNameInput.addEventListener('input', () => {
-    localStorage.setItem('caro_player_name', els.playerNameInput.value.trim());
+    const val = els.playerNameInput.value.trim();
+    clearTimeout(nameUpdateTimer);
+    nameUpdateTimer = setTimeout(() => {
+      if (socket && socket.connected && val) {
+        socket.emit('updateVisitorName', { name: val });
+      }
+    }, 350);
   });
 
   els.brandHome.addEventListener('click', () => {
