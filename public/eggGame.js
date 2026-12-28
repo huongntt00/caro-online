@@ -114,10 +114,32 @@
     } catch (_e) {}
   }
 
-  function persistSave() {
+  function persistSave(skipCloudSync = false) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
     } catch (_e) {}
+    if (!skipCloudSync && socketRef && socketRef.connected) {
+      socketRef.emit('syncEggData', save);
+    }
+  }
+
+  function getSaveData() {
+    return { ...save };
+  }
+
+  function loadFromAccount(cloudData) {
+    if (!cloudData || typeof cloudData !== 'object') return;
+    save = {
+      ...save,
+      ...cloudData,
+      coins: Math.floor(Number(cloudData.coins ?? save.coins)),
+      collection: cloudData.collection || {},
+      lastRewardDate: cloudData.lastRewardDate || getLocalDateKey(),
+      redeemedCodes: Array.isArray(cloudData.redeemedCodes) ? cloudData.redeemedCodes : [],
+    };
+    persistSave(true);
+    renderAll();
+    syncEquippedToServer();
   }
 
   function getEggById(id) {
@@ -602,6 +624,8 @@
     adjustCoins,
     rewardGameWin,
     penalizeGameLoss,
+    getSaveData,
+    loadFromAccount,
     renderAll,
   };
 })(window);

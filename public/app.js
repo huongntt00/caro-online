@@ -33,11 +33,17 @@
     }
   })();
 
+  const AUTH_TOKEN_KEY = 'congtua_auth_token_v1';
+  let authToken = localStorage.getItem(AUTH_TOKEN_KEY) || '';
+  let activeIdentityId = MY_CLIENT_ID;
+  let loggedInIdentifier = null;
+
   const socket =
     typeof io === 'function'
       ? io({
           autoConnect: true,
           auth: {
+            token: authToken,
             clientId: MY_CLIENT_ID,
             preferredName: savedProfile?.name || '',
             preferredAnimal: savedProfile?.animal || '',
@@ -116,6 +122,20 @@
     btnRules: document.getElementById('btnRules'),
     btnSound: document.getElementById('btnSound'),
     soundLabel: document.getElementById('soundLabel'),
+    btnAuth: document.getElementById('btnAuth'),
+    authDialog: document.getElementById('authDialog'),
+    btnCloseAuth: document.getElementById('btnCloseAuth'),
+    authGuestPane: document.getElementById('authGuestPane'),
+    authLoggedInPane: document.getElementById('authLoggedInPane'),
+    tabAuthLogin: document.getElementById('tabAuthLogin'),
+    tabAuthRegister: document.getElementById('tabAuthRegister'),
+    authForm: document.getElementById('authForm'),
+    authIdentifierInput: document.getElementById('authIdentifierInput'),
+    authPasswordInput: document.getElementById('authPasswordInput'),
+    authError: document.getElementById('authError'),
+    btnAuthSubmit: document.getElementById('btnAuthSubmit'),
+    authAccountIdentifier: document.getElementById('authAccountIdentifier'),
+    btnLogout: document.getElementById('btnLogout'),
     rulesDialog: document.getElementById('rulesDialog'),
     btnCloseRules: document.getElementById('btnCloseRules'),
 
@@ -1817,10 +1837,21 @@
     });
     socket.on('visitorAssigned', (v) => {
       if (v && v.name) {
+        activeIdentityId = v.clientId || MY_CLIENT_ID;
         state.myPlayerName = v.name;
         state.myAnimal = v.animal || '🐾';
         if (els.userDisplayName) els.userDisplayName.textContent = v.name;
         if (els.userAnimalIcon) els.userAnimalIcon.textContent = state.myAnimal;
+        if (v.accountId && v.identifier) {
+          loggedInIdentifier = v.identifier;
+          updateAuthUI();
+          if (v.eggData && window.EggGame) {
+            window.EggGame.loadFromAccount(v.eggData);
+          }
+        } else if (!authToken) {
+          loggedInIdentifier = null;
+          updateAuthUI();
+        }
         try {
           localStorage.setItem(
             'congtua_profile_v1',
@@ -1829,9 +1860,14 @@
         } catch (_e) {}
       }
     });
+    socket.on('accountDataSync', (eggData) => {
+      if (window.EggGame && eggData) {
+        window.EggGame.loadFromAccount(eggData);
+      }
+    });
     socket.on('visitorsUpdate', (list) => {
       if (window.BgRoamers) {
-        window.BgRoamers.syncVisitors(list, MY_CLIENT_ID);
+        window.BgRoamers.syncVisitors(list, activeIdentityId);
       }
     });
     socket.on('rarePetsUpdate', (pets) => {
@@ -2104,6 +2140,131 @@
     if (!btn || state.mode !== 'online' || !socket) return;
     socket.emit('chatMessage', { text: btn.dataset.text });
   });
+
+  // ===== ACCOUNT AUTH (EMAIL / PHONE) =====
+  let authMode = 'login'; // 'login' | 'register'
+
+  function updateAuthUI() {
+    const isLoggedIn = Boolean(loggedInIdentifier);
+    if (els.btnAuth) {
+      els.btnAuth.textContent = isLoggedIn ? 'Tài khoản' : 'Đăng nhập';
+    }
+    if (els.authGuestPane) els.authGuestPane.classList.toggle('hidden', isLoggedIn);
+    if (els.authLoggedInPane) els.authLoggedInPane.classList.toggle('hidden', !isLoggedIn);
+    if (els.authAccountIdentifier) {
+      els.authAccountIdentifier.textContent = loggedInIdentifier || '';
+    }
+  }
+
+  function setAuthTab(mode) {
+    authMode = mode;
+    const isLogin = mode === 'login';
+    els.tabAuthLogin.classList.toggle('active', isLogin);
+    els.tabAuthLogin.setAttribute('aria-selected', String(isLogin));
+    els.tabAuthRegister.classList.toggle('active', !isLogin);
+    els.tabAuthRegister.setAttribute('aria-selected', String(!isLogin));
+    els.btnAuthSubmit.textContent = isLogin ? 'Đăng nhập' : 'Đăng ký tài khoản';
+    els.authError.classList.add('hidden');
+  }
+
+  function reconnectWithToken(newToken) {
+    authToken = newToken || '';
+    if (authToken) localStorage.setItem(AUTH_TOKEN_KEY, authToken);
+    else localStorage.removeItem(AUTH_TOKEN_KEY);
+
+    if (socket) {
+      socket.auth = {
+        token: authToken,
+        clientId: MY_CLIENT_ID,
+        preferredName: state.myPlayerName || '',
+        preferredAnimal: state.myAnimal || '',
+      };
+      socket.disconnect();
+      socket.connect();
+    }
+  }
+
+  if (els.btnAuth) {
+    els.btnAuth.addEventListener('click', () => {
+      updateAuthUI();
+      if (els.authError) els.authError.classList.add('hidden');
+      if (els.authDialog && typeof els.authDialog.showModal === 'function') {
+        els.authDialog.showModal();
+      }
+    });
+  }
+  if (els.btnCloseAuth) els.btnCloseAuth.addEventListener('click', () => els.authDialog.close());
+  if (els.authDialog) {
+    els.authDialog.addEventListener('click', (e) => {
+      if (e.target === els.authDialog) els.authDialog.close();
+    });
+  }
+  if (els.tabAuthLogin) els.tabAuthLogin.addEventListener('click', () => setAuthTab('login'));
+  if (els.tabAuthRegister) els.tabAuthRegister.addEventListener('click', () => setAuthTab('register'));
+
+  if (els.authForm) {
+    els.authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      els.authError.classList.add('hidden');
+      const identifier = els.authIdentifierInput.value.trim();
+      const password = els.authPasswordInput.value;
+
+      const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const body =
+        authMode === 'register'
+          ? {
+              identifier,
+              password,
+              currentName: state.myPlayerName,
+              currentAnimal: state.myAnimal,
+              currentEggData: window.EggGame ? window.EggGame.getSaveData() : null,
+            }
+          : { identifier, password };
+
+      els.btnAuthSubmit.disabled = true;
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          els.authError.textContent = data.error || 'Có lỗi xảy ra, vui lòng thử lại.';
+          els.authError.classList.remove('hidden');
+          return;
+        }
+        loggedInIdentifier = data.user.identifier;
+        if (data.user.eggData && window.EggGame) {
+          window.EggGame.loadFromAccount(data.user.eggData);
+        }
+        reconnectWithToken(data.token);
+        updateAuthUI();
+        els.authPasswordInput.value = '';
+        els.authDialog.close();
+        showToast(
+          authMode === 'register'
+            ? `Đăng ký thành công! Đã lưu tài khoản ${data.user.identifier}.`
+            : `Chào mừng ${data.user.name} quay trở lại!`
+        );
+      } catch (_err) {
+        els.authError.textContent = 'Không kết nối được tới máy chủ.';
+        els.authError.classList.remove('hidden');
+      } finally {
+        els.btnAuthSubmit.disabled = false;
+      }
+    });
+  }
+
+  if (els.btnLogout) {
+    els.btnLogout.addEventListener('click', () => {
+      loggedInIdentifier = null;
+      reconnectWithToken('');
+      updateAuthUI();
+      els.authDialog.close();
+      showToast('Đã đăng xuất khỏi tài khoản.');
+    });
+  }
 
   // Initialize
   loadSavedName();

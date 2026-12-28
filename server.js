@@ -1,4 +1,6 @@
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
@@ -23,6 +25,165 @@ const io = new Server(server, {
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/shared', express.static(path.join(__dirname, 'shared')));
+
+// ===== ACCOUNT AUTH & CLOUD SYNC (Email / Phone + Password) =====
+const DATA_DIR = path.join(__dirname, 'data');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const SESSION_SECRET = process.env.SESSION_SECRET || 'congtuaonline_session_secret_v1';
+
+const usersByIdentifier = new Map(); // normalized email/phone -> user record
+const usersById = new Map(); // accountId -> user record
+
+function loadUsersFromDisk() {
+  try {
+    if (!fs.existsSync(USERS_FILE)) return;
+    const raw = fs.readFileSync(USERS_FILE, 'utf8');
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr)) {
+      for (const u of arr) {
+        if (u && u.accountId && u.identifier) {
+          usersByIdentifier.set(u.identifier, u);
+          usersById.set(u.accountId, u);
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load users.json:', err.message);
+  }
+}
+
+function saveUsersToDisk() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = `${USERS_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(Array.from(usersById.values()), null, 2), 'utf8');
+    fs.renameSync(tmp, USERS_FILE);
+  } catch (err) {
+    console.error('Failed to save users.json:', err.message);
+  }
+}
+
+function normalizeIdentifier(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (s.includes('@')) {
+    const email = s.toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+  }
+  let digits = s.replace(/[\s\-().]/g, '');
+  if (digits.startsWith('+84')) digits = '0' + digits.slice(3);
+  else if (digits.startsWith('84') && digits.length >= 10) digits = '0' + digits.slice(2);
+  return /^0\d{8,10}$/.test(digits) ? digits : null;
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  const [salt, key] = String(stored || '').split(':');
+  if (!salt || !key) return false;
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const keyBuf = Buffer.from(key, 'hex');
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
+
+function signAuthToken(accountId) {
+  const payload = Buffer.from(JSON.stringify({ accountId, iat: Date.now() })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyAuthToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  if (sig !== expected) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return data && data.accountId ? data.accountId : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+function publicUserPayload(u) {
+  return {
+    accountId: u.accountId,
+    identifier: u.identifier,
+    name: u.name,
+    animal: u.animal,
+    eggData: u.eggData || null,
+  };
+}
+
+loadUsersFromDisk();
+
+app.post('/api/auth/register', (req, res) => {
+  const { identifier, password, currentEggData, currentName, currentAnimal } = req.body || {};
+  const norm = normalizeIdentifier(identifier);
+  if (!norm) {
+    return res.status(400).json({ ok: false, error: 'Email hoặc số điện thoại không hợp lệ.' });
+  }
+  if (!password || String(password).length < 6) {
+    return res.status(400).json({ ok: false, error: 'Mật khẩu phải có ít nhất 6 ký tự.' });
+  }
+  if (usersByIdentifier.has(norm)) {
+    return res.status(409).json({ ok: false, error: 'Email / SĐT này đã được đăng ký. Hãy chuyển sang tab Đăng nhập.' });
+  }
+
+  const accountId = `acc_${crypto.randomBytes(8).toString('hex')}`;
+  const user = {
+    accountId,
+    identifier: norm,
+    passwordHash: hashPassword(password),
+    name: sanitizeName(currentName, '') || pickUniqueNickname(),
+    animal: String(currentAnimal || '').trim() || pickCuteAnimal(),
+    eggData: currentEggData && typeof currentEggData === 'object' ? currentEggData : null,
+    createdAt: Date.now(),
+  };
+
+  usersByIdentifier.set(norm, user);
+  usersById.set(accountId, user);
+  saveUsersToDisk();
+
+  return res.json({
+    ok: true,
+    token: signAuthToken(accountId),
+    user: publicUserPayload(user),
+  });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { identifier, password } = req.body || {};
+  const norm = normalizeIdentifier(identifier);
+  if (!norm) {
+    return res.status(400).json({ ok: false, error: 'Email hoặc số điện thoại không hợp lệ.' });
+  }
+  const user = usersByIdentifier.get(norm);
+  if (!user || !verifyPassword(password, user.passwordHash)) {
+    return res.status(401).json({ ok: false, error: 'Sai Email/SĐT hoặc mật khẩu.' });
+  }
+
+  return res.json({
+    ok: true,
+    token: signAuthToken(user.accountId),
+    user: publicUserPayload(user),
+  });
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const authHeader = String(req.headers.authorization || '');
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const accountId = verifyAuthToken(token);
+  if (!accountId) return res.status(401).json({ ok: false });
+  const user = usersById.get(accountId);
+  if (!user) return res.status(401).json({ ok: false });
+  return res.json({ ok: true, user: publicUserPayload(user) });
+});
 
 // Dynamic VietQR + SePay Webhook Top-up Store
 const TOPUP_PACKAGES = {
@@ -472,17 +633,21 @@ function leaveCurrentRoom(socket) {
 
 io.on('connection', (socket) => {
   const auth = socket.handshake.auth || {};
+  const tokenAccountId = verifyAuthToken(auth.token);
+  const authUser = tokenAccountId ? usersById.get(tokenAccountId) : null;
+
   const rawClientId = String(auth.clientId || '').trim().slice(0, 64);
-  const clientId = rawClientId || `anon_${socket.id}`;
-  const preferredName = sanitizeName(auth.preferredName, '');
-  const preferredAnimal = String(auth.preferredAnimal || '').trim();
+  const clientId = authUser ? authUser.accountId : rawClientId || `anon_${socket.id}`;
+  const preferredName = authUser ? authUser.name : sanitizeName(auth.preferredName, '');
+  const preferredAnimal = authUser ? authUser.animal : String(auth.preferredAnimal || '').trim();
 
   let profile = clientProfiles.get(clientId);
   if (!profile) {
     profile = {
       clientId,
-      name: pickUniqueNickname(preferredName),
-      animal: pickCuteAnimal(preferredAnimal),
+      accountId: authUser ? authUser.accountId : null,
+      name: authUser ? authUser.name : pickUniqueNickname(preferredName),
+      animal: authUser ? authUser.animal : pickCuteAnimal(preferredAnimal),
       sockets: new Set(),
       rarePet: null,
     };
@@ -501,13 +666,32 @@ io.on('connection', (socket) => {
   socket.emit('visitorAssigned', {
     id: clientId,
     clientId,
+    accountId: authUser ? authUser.accountId : null,
+    identifier: authUser ? authUser.identifier : null,
     name: profile.name,
     animal: profile.animal,
+    eggData: authUser ? authUser.eggData : null,
   });
   broadcastVisitors();
   broadcastRarePets();
   broadcastStats();
   broadcastPublicRooms();
+
+  socket.on('syncEggData', (eggData) => {
+    if (!authUser || !eggData || typeof eggData !== 'object') return;
+    authUser.eggData = eggData;
+    saveUsersToDisk();
+    // Broadcast synced eggData to any other open browser/tab logged into the same account
+    const prof = clientProfiles.get(clientId);
+    if (prof) {
+      for (const sid of prof.sockets) {
+        if (sid !== socket.id) {
+          const other = io.sockets.sockets.get(sid);
+          if (other) other.emit('accountDataSync', eggData);
+        }
+      }
+    }
+  });
 
   socket.on('createTopupOrder', ({ pkgId } = {}, ack) => {
     pruneOldTopups();
@@ -592,6 +776,11 @@ io.on('connection', (socket) => {
     // Transform this browser's identity (name + spirit beast) across all its open tabs!
     prof.name = finalName;
     prof.animal = newEmoji;
+    if (authUser) {
+      authUser.name = finalName;
+      authUser.animal = newEmoji;
+      saveUsersToDisk();
+    }
     for (const sid of prof.sockets) {
       const v = onlineVisitors.get(sid);
       if (v) {

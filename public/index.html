@@ -51,7 +51,10 @@
         <button type="button" class="icon-btn" id="btnSound" aria-pressed="false" title="Bật/tắt âm thanh">
           <span id="soundLabel">Âm thanh: Bật</span>
         </button>
-        <div class="user-badge-pill" id="userIdentityPill" title="Biệt danh ngẫu nhiên của bạn (cố định trong phiên)">
+        <button type="button" class="icon-btn" id="btnAuth" title="Đăng nhập hoặc đăng ký tài khoản để đồng bộ giữa các trình duyệt">
+          Đăng nhập
+        </button>
+        <div class="user-badge-pill" id="userIdentityPill" title="Biệt danh của bạn">
           <span class="user-badge-animal" id="userAnimalIcon" aria-hidden="true">🐾</span>
           <span class="user-badge-name" id="userDisplayName">Đang lấy tên...</span>
           <button type="button" class="user-badge-coins mono" id="btnTopbarTopup" title="Bấm để nạp thêm Xu">
@@ -520,6 +523,65 @@
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Account Auth Modal (Login / Register with Email or Phone) -->
+  <dialog class="modal-dialog" id="authDialog">
+    <div class="modal-header">
+      <h2 id="authModalTitle">Tài khoản — CôngTúaOnline</h2>
+      <button type="button" class="icon-btn" id="btnCloseAuth" aria-label="Đóng">Đóng</button>
+    </div>
+    <div class="modal-body">
+      <!-- Guest View: Login / Register Tabs -->
+      <div id="authGuestPane">
+        <div class="tab-bar" role="tablist" style="margin-bottom: 14px;">
+          <button type="button" class="tab-btn active" id="tabAuthLogin" role="tab" aria-selected="true">Đăng nhập</button>
+          <button type="button" class="tab-btn" id="tabAuthRegister" role="tab" aria-selected="false">Đăng ký mới</button>
+        </div>
+        <p class="muted small" id="authHelperText" style="margin-top:0;">
+          Đăng nhập bằng Email hoặc Số điện thoại để chơi cùng 1 tài khoản (Xu, Thú cưng, Biệt danh) trên mọi trình duyệt và điện thoại.
+        </p>
+        <form id="authForm" class="stack-fields">
+          <div class="field-group">
+            <label for="authIdentifierInput" class="field-label">Email hoặc Số điện thoại</label>
+            <input
+              type="text"
+              id="authIdentifierInput"
+              class="text-input"
+              placeholder="VD: ban@gmail.com hoặc 0912345678"
+              autocomplete="username"
+              required
+            />
+          </div>
+          <div class="field-group">
+            <label for="authPasswordInput" class="field-label">Mật khẩu (tối thiểu 6 ký tự)</label>
+            <input
+              type="password"
+              id="authPasswordInput"
+              class="text-input"
+              placeholder="Nhập mật khẩu..."
+              minlength="6"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <p class="form-error hidden" id="authError"></p>
+          <button type="submit" class="btn btn-primary full-width" id="btnAuthSubmit">Đăng nhập</button>
+        </form>
+      </div>
+
+      <!-- Logged-in View -->
+      <div id="authLoggedInPane" class="hidden">
+        <div class="topup-transfer-box">
+          <div><span class="muted small">Đang đăng nhập bằng:</span></div>
+          <strong class="mono" id="authAccountIdentifier" style="color: var(--accent);"></strong>
+          <p class="muted small" style="margin: 4px 0 0;">
+            Xu, bộ sưu tập thú cưng và linh thú của bạn đang được đồng bộ tự động trên mọi trình duyệt đăng nhập tài khoản này.
+          </p>
+        </div>
+        <button type="button" class="btn btn-outline full-width" id="btnLogout">Đăng xuất</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Top-up / Buy Coins Modal -->
   <dialog class="modal-dialog" id="topupDialog">
     <div class="modal-header">
@@ -615,7 +677,7 @@
   <script src="/chessAi.js"></script>
   <script src="/goAi.js"></script>
   <script src="/mascot.js?v=5"></script>
-  <script src="/eggGame.js?v=7"></script>
-  <script src="/app.js?v=7"></script>
+  <script src="/eggGame.js?v=8"></script>
+  <script src="/app.js?v=8"></script>
 </body>
 </html>
