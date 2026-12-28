@@ -913,14 +913,15 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
+  padding: 2px 8px;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 0.78rem;
-  font-weight: 800;
-  line-height: 1;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 /* Buttons & Inputs */
