@@ -2266,6 +2266,46 @@
     });
   }
 
+  // ===== PWA SERVICE WORKER & INSTALL PROMPT =====
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+
+  let deferredInstallPrompt = null;
+  const btnInstallPwa = document.getElementById('btnInstallPwa');
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+
+  if (btnInstallPwa && !isStandalone) {
+    if (isIos) {
+      btnInstallPwa.classList.remove('hidden');
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      btnInstallPwa.classList.remove('hidden');
+    });
+    btnInstallPwa.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          btnInstallPwa.classList.add('hidden');
+          showToast('Đã cài đặt CôngTúaOnline ra màn hình chính!');
+        }
+      } else if (isIos) {
+        showToast('Trên iPhone: bấm nút Chia sẻ (↑) ở thanh dưới → chọn "Thêm vào MH chính".');
+      }
+    });
+    window.addEventListener('appinstalled', () => {
+      btnInstallPwa.classList.add('hidden');
+    });
+  }
+
   // Initialize
   loadSavedName();
   initCaroBoardDOM();

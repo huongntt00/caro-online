@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CôngTúaOnline — Cờ Caro, Cờ Tướng, Cờ Vua &amp; Cờ Vây</title>
+  <meta name="theme-color" content="#0e1311" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CôngTúaOnline" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=3" />
   <link rel="shortcut icon" type="image/png" href="/favicon.png?v=3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,6 +53,9 @@
           <span class="status-dot" id="connectionDot"></span>
           <span id="connectionText">Đang kết nối...</span>
         </div>
+        <button type="button" class="icon-btn hidden" id="btnInstallPwa" title="Cài đặt CôngTúaOnline ra màn hình chính như ứng dụng">
+          📲 Cài App
+        </button>
         <button type="button" class="icon-btn" id="btnRules" title="Luật chơi">Luật chơi</button>
         <button type="button" class="icon-btn" id="btnSound" aria-pressed="false" title="Bật/tắt âm thanh">
           <span id="soundLabel">Âm thanh: Bật</span>
@@ -678,6 +687,6 @@
   <script src="/goAi.js"></script>
   <script src="/mascot.js?v=5"></script>
   <script src="/eggGame.js?v=8"></script>
-  <script src="/app.js?v=8"></script>
+  <script src="/app.js?v=9"></script>
 </body>
 </html>
