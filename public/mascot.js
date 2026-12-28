@@ -75,8 +75,8 @@
       createRoamerState(
         mascotEl,
         mascotEl.querySelector('.bg-mascot-img'),
-        84,
-        68,
+        108,
+        96,
         0.08,
         0.72,
         95,

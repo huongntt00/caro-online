@@ -80,15 +80,30 @@ body {
   position: absolute;
   top: 0;
   left: 0;
-  width: 84px;
-  height: 68px;
+  width: 108px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
   will-change: transform;
-  opacity: 0.78;
+  opacity: 0.8;
+}
+
+.mascot-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fdba74;
+  background: rgba(18, 25, 22, 0.78);
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
 
 .bg-mascot img {
-  width: 100%;
-  height: 100%;
+  width: 84px;
+  height: 68px;
   object-fit: contain;
   display: block;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
@@ -2051,7 +2066,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.bg-mascot-img):not(.bg-princess-img):not(.princess-tag):not(.visitor-animal):not(.visitor-tag),
+  *:not(.bg-mascot-img):not(.mascot-tag):not(.bg-princess-img):not(.princess-tag):not(.visitor-animal):not(.visitor-tag),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
