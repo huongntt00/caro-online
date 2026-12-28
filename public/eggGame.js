@@ -6,36 +6,36 @@
       id: 'basic',
       name: 'Trứng Thường',
       emoji: '🥚',
-      cost: 0,
+      tapCost: 10,
       taps: 14,
-      desc: 'Miễn phí, nở nhanh — cơ hội ra Thường & Hiếm.',
+      desc: '10 Xu/lần chạm — cơ hội ra Thường & Hiếm.',
       weights: { common: 72, rare: 23, epic: 4.5, legendary: 0.5 },
     },
     {
       id: 'forest',
       name: 'Trứng Rừng Xanh',
       emoji: '🟢',
-      cost: 80,
+      tapCost: 500,
       taps: 20,
-      desc: 'Tỷ lệ cao ra thú Hiếm & Sử Thi.',
+      desc: '500 Xu/lần chạm — tỷ lệ cao ra thú Hiếm & Sử Thi.',
       weights: { common: 30, rare: 48, epic: 19, legendary: 3 },
     },
     {
       id: 'royal',
       name: 'Trứng Hoàng Gia',
       emoji: '👑',
-      cost: 240,
+      tapCost: 1500,
       taps: 28,
-      desc: 'Trứng của CôngTúa — dễ ra Sử Thi & Huyền Thoại.',
+      desc: '1.500 Xu/lần chạm — dễ ra Sử Thi & Huyền Thoại.',
       weights: { common: 5, rare: 35, epic: 44, legendary: 16 },
     },
     {
       id: 'mythic',
       name: 'Trứng Thần Thoại',
       emoji: '✨',
-      cost: 550,
+      tapCost: 10000,
       taps: 36,
-      desc: '100% ra Sử Thi trở lên, tỷ lệ Huyền Thoại cực cao!',
+      desc: '10.000 Xu/lần chạm — 100% ra Sử Thi trở lên!',
       weights: { common: 0, rare: 0, epic: 55, legendary: 45 },
     },
   ];
@@ -188,7 +188,7 @@
 
     dom.activeEggEmoji.textContent = egg.emoji;
     dom.activeEggName.textContent = egg.name;
-    dom.activeEggCost.textContent = egg.cost > 0 ? `Phí ấp: ${egg.cost} Xu` : 'Miễn phí';
+    dom.activeEggCost.textContent = `${egg.tapCost.toLocaleString('vi-VN')} Xu/chạm`;
     dom.progressFill.style.width = `${pct}%`;
     dom.progressText.textContent = `${Math.min(save.currentProgress, egg.taps)} / ${egg.taps} chạm`;
 
@@ -206,7 +206,7 @@
         <span class="egg-choice-emoji">${e.emoji}</span>
         <span class="egg-choice-info">
           <strong>${e.name}</strong>
-          <span class="muted small">${e.cost > 0 ? `${e.cost} Xu` : 'Miễn phí'} · ${e.taps} chạm</span>
+          <span class="muted small">${e.tapCost.toLocaleString('vi-VN')} Xu/chạm · ${e.taps} chạm</span>
         </span>
       `;
       btn.addEventListener('click', () => {
@@ -291,17 +291,15 @@
   function handleEggTap() {
     const egg = getEggById(save.selectedEggId);
 
-    // If starting a paid egg at progress 0, deduct cost first
-    if (save.currentProgress === 0 && egg.cost > 0) {
-      if (save.coins < egg.cost) {
-        toastFn(`Cần ${egg.cost} Xu để bắt đầu ấp ${egg.name}! (Thắng cờ hoặc chạm Trứng Thường để kiếm Xu)`);
-        return;
-      }
-      save.coins -= egg.cost;
+    // Deduct per-tap cost
+    if (save.coins < egg.tapCost) {
+      toastFn(
+        `Không đủ Xu! Cần ${egg.tapCost.toLocaleString('vi-VN')} Xu/lần chạm để ấp ${egg.name}.`
+      );
+      return;
     }
-
+    save.coins -= egg.tapCost;
     save.currentProgress += getTapPower();
-    save.coins += 2; // Bonus coins per tap
 
     // Shake animation
     dom.eggBtn.classList.remove('egg-shake');
