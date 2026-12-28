@@ -505,6 +505,19 @@ body {
   gap: 10px;
 }
 
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.footer-crown-img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  display: block;
+}
+
 .footer-actions {
   display: flex;
   flex-wrap: wrap;
