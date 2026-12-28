@@ -83,6 +83,7 @@
     currentProgress: 0,
     collection: {}, // petId -> count
     equippedPetId: null, // epic or legendary pet roaming background
+    lastIncomeTs: Date.now(),
   };
 
   let socketRef = null;
@@ -124,7 +125,7 @@
     return Math.floor(100 * Math.pow(1.75, save.luckLevel - 1));
   }
 
-  function getCoinsPerSec() {
+  function getCoinsPerDay() {
     let total = 0;
     for (const [petId, count] of Object.entries(save.collection)) {
       const p = getPetById(petId);
@@ -133,6 +134,22 @@
       }
     }
     return total;
+  }
+
+  function applyAccruedDailyCoins() {
+    const now = Date.now();
+    if (!save.lastIncomeTs || save.lastIncomeTs > now) {
+      save.lastIncomeTs = now;
+      return;
+    }
+    const elapsedMs = now - save.lastIncomeTs;
+    const cpd = getCoinsPerDay();
+    if (cpd > 0 && elapsedMs > 0) {
+      // Cap offline accrual at 7 days
+      const cappedMs = Math.min(elapsedMs, 7 * 86400000);
+      save.coins += (cpd / 86400000) * cappedMs;
+    }
+    save.lastIncomeTs = now;
   }
 
   function rollPet(egg) {
@@ -166,7 +183,7 @@
     const pct = Math.min(100, Math.round((save.currentProgress / egg.taps) * 100));
 
     dom.coinsEl.textContent = Math.floor(save.coins).toLocaleString('vi-VN');
-    dom.cpsEl.textContent = `+${getCoinsPerSec()} Xu/giây`;
+    dom.cpsEl.textContent = `+${getCoinsPerDay()} Xu/ngày`;
     dom.hatchedCountEl.textContent = String(save.totalHatched);
 
     dom.activeEggEmoji.textContent = egg.emoji;
@@ -236,7 +253,7 @@
         </div>
         <div class="pet-card-emoji">${owned ? p.emoji : '❓'}</div>
         <div class="pet-card-name">${owned ? p.name : 'Chưa mở khóa'}</div>
-        <div class="pet-card-cps muted">${owned ? `+${p.cps} Xu/s` : '???'}</div>
+        <div class="pet-card-cps muted">${owned ? `+${p.cps} Xu/ngày` : '???'}</div>
         ${
           canRoam
             ? `<button type="button" class="btn btn-sm ${isEquipped ? 'btn-primary' : 'btn-outline'} pet-equip-btn">${
@@ -309,7 +326,7 @@
           <div class="muted small">${
             pet.rarity === 'epic' || pet.rarity === 'legendary'
               ? 'Tên & linh thú của bạn đã biến hình thành thú hiếm và chạy chung ở background!'
-              : `Tên & linh thú của bạn đã đổi thành ${pet.emoji} ${pet.title} (+${pet.cps} Xu/giây).`
+              : `Tên & linh thú của bạn đã đổi thành ${pet.emoji} ${pet.title} (+${pet.cps} Xu/ngày).`
           }</div>
         </div>
       `;
@@ -391,17 +408,21 @@
       });
     }
 
-    // Idle income ticker (1x per second)
+    // Apply any offline daily income earned since last visit
+    applyAccruedDailyCoins();
+    persistSave();
+
+    // Accrue daily income smoothly every 5 seconds while open
     setInterval(() => {
-      const cps = getCoinsPerSec();
-      if (cps > 0) {
-        save.coins += cps;
+      const cpd = getCoinsPerDay();
+      if (cpd > 0) {
+        applyAccruedDailyCoins();
         persistSave();
         if (dom.coinsEl) dom.coinsEl.textContent = Math.floor(save.coins).toLocaleString('vi-VN');
         if (dom.btnUpgradeTap) dom.btnUpgradeTap.disabled = save.coins < getTapUpgradeCost();
         if (dom.btnUpgradeLuck) dom.btnUpgradeLuck.disabled = save.coins < getLuckUpgradeCost();
       }
-    }, 1000);
+    }, 5000);
 
     // Sync equipped rare pet on socket connect
     if (socketRef) {
