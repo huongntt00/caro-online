@@ -105,6 +105,57 @@ body {
   }
 }
 
+.bg-princess {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  will-change: transform;
+  opacity: 0.82;
+}
+
+.princess-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #fde68a;
+  background: rgba(18, 25, 22, 0.78);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  animation: princessFloat 1.4s ease-in-out infinite alternate;
+}
+
+.bg-princess-img {
+  width: 84px;
+  height: 100px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5));
+  --flip: 1;
+  animation: princessFly 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes princessFloat {
+  0% { transform: translateY(0px); }
+  100% { transform: translateY(-7px); }
+}
+
+@keyframes princessFly {
+  0% {
+    transform: scaleX(var(--flip)) translateY(0px) rotate(-4deg);
+  }
+  100% {
+    transform: scaleX(var(--flip)) translateY(-7px) rotate(4deg);
+  }
+}
+
 /* App Shell */
 .app-shell {
   position: relative;
@@ -1926,7 +1977,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.bg-mascot-img),
+  *:not(.bg-mascot-img):not(.bg-princess-img):not(.princess-tag),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;

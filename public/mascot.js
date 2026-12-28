@@ -1,79 +1,106 @@
 (function () {
-  const el = document.getElementById('bgMascot');
-  if (!el) return;
+  function startRoamer({ id, imgSelector, width, height, startXRatio, startYRatio, baseSpeed, speedVar, turnRate }) {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    const img = el.querySelector(imgSelector);
 
-  const img = el.querySelector('img');
-  const SIZE_W = 84;
-  const SIZE_H = 68;
+    let x = Math.min(Math.max(24, window.innerWidth * startXRatio), Math.max(24, window.innerWidth - width - 20));
+    let y = Math.min(Math.max(76, window.innerHeight * startYRatio), Math.max(76, window.innerHeight - height - 20));
+    let angle = Math.random() * Math.PI * 2;
+    let targetAngle = angle;
+    let speed = baseSpeed;
+    let nextTurnAt = performance.now() + 1600 + Math.random() * 2200;
 
-  let x = Math.min(Math.max(40, window.innerWidth * 0.12), Math.max(40, window.innerWidth - SIZE_W - 20));
-  let y = Math.min(Math.max(90, window.innerHeight * 0.25), Math.max(90, window.innerHeight - SIZE_H - 20));
-  let angle = 0.55 + Math.random() * 0.6;
-  let speed = 95; // px per second
-  let targetAngle = angle;
-  let nextTurnAt = performance.now() + 1800 + Math.random() * 2400;
-  let lastTime = performance.now();
+    return function step(now, dt) {
+      if (now >= nextTurnAt) {
+        targetAngle = angle + (Math.random() - 0.5) * 2.1;
+        speed = baseSpeed + (Math.random() - 0.3) * speedVar;
+        nextTurnAt = now + 1800 + Math.random() * 2600;
+      }
 
-  function tick(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
+      let diff = targetAngle - angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      angle += diff * Math.min(1, dt * turnRate);
 
-    // Periodically pick a new playful direction & slight speed variation
-    if (now >= nextTurnAt) {
-      targetAngle = angle + (Math.random() - 0.5) * 2.2;
-      speed = 65 + Math.random() * 65;
-      nextTurnAt = now + 1600 + Math.random() * 2600;
-    }
+      let vx = Math.cos(angle) * speed;
+      let vy = Math.sin(angle) * speed;
 
-    // Smoothly steer toward targetAngle
-    let diff = targetAngle - angle;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    angle += diff * Math.min(1, dt * 2.5);
+      x += vx * dt;
+      y += vy * dt;
 
-    let vx = Math.cos(angle) * speed;
-    let vy = Math.sin(angle) * speed;
+      const minX = 10;
+      const minY = 66;
+      const maxX = Math.max(minX + 10, window.innerWidth - width - 10);
+      const maxY = Math.max(minY + 10, window.innerHeight - height - 10);
 
-    x += vx * dt;
-    y += vy * dt;
+      if (x <= minX) {
+        x = minX;
+        vx = Math.abs(vx);
+        angle = Math.atan2(vy, vx);
+        targetAngle = angle;
+      } else if (x >= maxX) {
+        x = maxX;
+        vx = -Math.abs(vx);
+        angle = Math.atan2(vy, vx);
+        targetAngle = angle;
+      }
 
-    const minX = 10;
-    const minY = 66; // stay below topbar
-    const maxX = Math.max(minX + 10, window.innerWidth - SIZE_W - 10);
-    const maxY = Math.max(minY + 10, window.innerHeight - SIZE_H - 10);
+      if (y <= minY) {
+        y = minY;
+        vy = Math.abs(vy);
+        angle = Math.atan2(vy, vx);
+        targetAngle = angle;
+      } else if (y >= maxY) {
+        y = maxY;
+        vy = -Math.abs(vy);
+        angle = Math.atan2(vy, vx);
+        targetAngle = angle;
+      }
 
-    if (x <= minX) {
-      x = minX;
-      vx = Math.abs(vx);
-      angle = Math.atan2(vy, vx);
-      targetAngle = angle;
-    } else if (x >= maxX) {
-      x = maxX;
-      vx = -Math.abs(vx);
-      angle = Math.atan2(vy, vx);
-      targetAngle = angle;
-    }
-
-    if (y <= minY) {
-      y = minY;
-      vy = Math.abs(vy);
-      angle = Math.atan2(vy, vx);
-      targetAngle = angle;
-    } else if (y >= maxY) {
-      y = maxY;
-      vy = -Math.abs(vy);
-      angle = Math.atan2(vy, vx);
-      targetAngle = angle;
-    }
-
-    const flip = vx < 0 ? -1 : 1;
-    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-    if (img) {
-      img.style.setProperty('--flip', String(flip));
-    }
-
-    requestAnimationFrame(tick);
+      const flip = vx < 0 ? -1 : 1;
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      if (img) {
+        img.style.setProperty('--flip', String(flip));
+      }
+    };
   }
 
-  requestAnimationFrame(tick);
+  const roamers = [
+    startRoamer({
+      id: 'bgMascot',
+      imgSelector: '.bg-mascot-img',
+      width: 84,
+      height: 68,
+      startXRatio: 0.08,
+      startYRatio: 0.72,
+      baseSpeed: 95,
+      speedVar: 55,
+      turnRate: 2.5,
+    }),
+    startRoamer({
+      id: 'bgPrincess',
+      imgSelector: '.bg-princess-img',
+      width: 112,
+      height: 126,
+      startXRatio: 0.82,
+      startYRatio: 0.22,
+      baseSpeed: 76,
+      speedVar: 38,
+      turnRate: 1.8,
+    }),
+  ].filter(Boolean);
+
+  if (roamers.length === 0) return;
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    for (let i = 0; i < roamers.length; i++) {
+      roamers[i](now, dt);
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
 })();
