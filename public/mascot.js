@@ -102,22 +102,27 @@
     );
   }
 
-  // Dynamic online visitors roaming as cute animals
+  // Dynamic online visitors & rare hatched pets roaming in background
   const visitorMap = new Map();
+  const rarePetMap = new Map();
 
-  function syncVisitors(list, mySocketId) {
+  function syncVisitors(list, myClientId) {
     if (!Array.isArray(list)) return;
     const activeIds = new Set();
 
     list.slice(0, 24).forEach((v) => {
       activeIds.add(v.id);
-      const isMe = v.id === mySocketId;
+      const isMe = v.id === myClientId;
       const existing = visitorMap.get(v.id);
       if (existing) {
         const tag = existing.el.querySelector('.visitor-tag');
+        const animalEl = existing.el.querySelector('.visitor-animal');
         if (tag) {
           tag.textContent = v.name;
           tag.classList.toggle('is-me', isMe);
+        }
+        if (animalEl && v.animal) {
+          animalEl.textContent = v.animal;
         }
         return;
       }
@@ -157,6 +162,63 @@
     }
   }
 
+  function syncRarePets(list) {
+    if (!Array.isArray(list)) return;
+    const activeIds = new Set();
+
+    list.slice(0, 20).forEach((p) => {
+      activeIds.add(p.id);
+      const existing = rarePetMap.get(p.id);
+      const label = `${p.petName} • ${p.ownerName}`;
+      if (existing) {
+        const tag = existing.el.querySelector('.rare-pet-tag');
+        const icon = existing.el.querySelector('.rare-pet-icon');
+        if (tag) {
+          tag.textContent = label;
+          tag.className = `rare-pet-tag ${p.rarity}`;
+        }
+        if (icon) {
+          icon.textContent = p.emoji;
+          icon.className = `rare-pet-icon ${p.rarity}`;
+        }
+        return;
+      }
+
+      const wrap = document.createElement('div');
+      wrap.className = `bg-rare-pet ${p.rarity}`;
+      const tag = document.createElement('span');
+      tag.className = `rare-pet-tag ${p.rarity}`;
+      tag.textContent = label;
+      const icon = document.createElement('div');
+      icon.className = `rare-pet-icon ${p.rarity}`;
+      icon.textContent = p.emoji || '🐉';
+
+      wrap.appendChild(tag);
+      wrap.appendChild(icon);
+      layer.appendChild(wrap);
+
+      const roamer = createRoamerState(
+        wrap,
+        icon,
+        150,
+        96,
+        0.15 + Math.random() * 0.7,
+        0.15 + Math.random() * 0.7,
+        82 + Math.random() * 34,
+        42,
+        2.0
+      );
+      rarePetMap.set(p.id, roamer);
+    });
+
+    for (const [id, roamer] of rarePetMap.entries()) {
+      if (!activeIds.has(id)) {
+        roamer.el.remove();
+        rarePetMap.delete(id);
+      }
+    }
+  }
+
   let lastTime = performance.now();
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -167,9 +229,12 @@
     for (const roamer of visitorMap.values()) {
       roamer.step(now, dt);
     }
+    for (const roamer of rarePetMap.values()) {
+      roamer.step(now, dt);
+    }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
 
-  root.BgRoamers = { syncVisitors };
+  root.BgRoamers = { syncVisitors, syncRarePets };
 })(window);

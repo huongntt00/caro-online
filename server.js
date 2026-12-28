@@ -84,21 +84,27 @@ const ANIMAL_POOL = [
   '🦆', '🐸', '🐨', '🐹', '🐧', '🦝',
 ];
 
-const onlineVisitors = new Map();
+const onlineVisitors = new Map(); // socket.id -> { id, clientId, name, animal }
+const clientProfiles = new Map(); // clientId -> { clientId, name, animal, sockets: Set, rarePet: null }
 
-function pickUniqueNickname() {
-  const used = new Set(Array.from(onlineVisitors.values()).map((v) => v.name));
-  const available = NICKNAME_POOL.filter((n) => !used.has(n));
+function pickUniqueNickname(preferred = '') {
+  const activeNames = new Set();
+  for (const v of onlineVisitors.values()) activeNames.add(v.name);
+  if (preferred && !activeNames.has(preferred)) {
+    return preferred;
+  }
+  const available = NICKNAME_POOL.filter((n) => !activeNames.has(n));
   if (available.length > 0) {
     return available[Math.floor(Math.random() * available.length)];
   }
   const base = NICKNAME_POOL[Math.floor(Math.random() * NICKNAME_POOL.length)];
   let n = 2;
-  while (used.has(`${base}${n}`)) n++;
+  while (activeNames.has(`${base}${n}`)) n++;
   return `${base}${n}`;
 }
 
-function pickCuteAnimal() {
+function pickCuteAnimal(preferred = '') {
+  if (preferred && ANIMAL_POOL.includes(preferred)) return preferred;
   const used = new Set(Array.from(onlineVisitors.values()).map((v) => v.animal));
   const available = ANIMAL_POOL.filter((a) => !used.has(a));
   const pool = available.length > 0 ? available : ANIMAL_POOL;
@@ -106,7 +112,34 @@ function pickCuteAnimal() {
 }
 
 function broadcastVisitors() {
-  io.emit('visitorsUpdate', Array.from(onlineVisitors.values()));
+  // Deduplicate by clientId so multiple tabs in the same browser appear as 1 roaming avatar
+  const byClient = new Map();
+  for (const v of onlineVisitors.values()) {
+    if (!byClient.has(v.clientId)) {
+      byClient.set(v.clientId, {
+        id: v.clientId,
+        name: v.name,
+        animal: v.animal,
+      });
+    }
+  }
+  io.emit('visitorsUpdate', Array.from(byClient.values()));
+}
+
+function broadcastRarePets() {
+  const pets = [];
+  for (const profile of clientProfiles.values()) {
+    if (profile.sockets.size > 0 && profile.rarePet) {
+      pets.push({
+        id: `pet_${profile.clientId}`,
+        ownerName: profile.name,
+        emoji: profile.rarePet.emoji,
+        petName: profile.rarePet.name,
+        rarity: profile.rarePet.rarity, // 'epic' | 'legendary'
+      });
+    }
+  }
+  io.emit('rarePetsUpdate', pets);
 }
 
 function sideKeysFor(gameType) {
@@ -356,16 +389,117 @@ function leaveCurrentRoom(socket) {
 }
 
 io.on('connection', (socket) => {
+  const auth = socket.handshake.auth || {};
+  const rawClientId = String(auth.clientId || '').trim().slice(0, 64);
+  const clientId = rawClientId || `anon_${socket.id}`;
+  const preferredName = sanitizeName(auth.preferredName, '');
+  const preferredAnimal = String(auth.preferredAnimal || '').trim();
+
+  let profile = clientProfiles.get(clientId);
+  if (!profile) {
+    profile = {
+      clientId,
+      name: pickUniqueNickname(preferredName),
+      animal: pickCuteAnimal(preferredAnimal),
+      sockets: new Set(),
+      rarePet: null,
+    };
+    clientProfiles.set(clientId, profile);
+  }
+  profile.sockets.add(socket.id);
+
   const visitor = {
     id: socket.id,
-    name: pickUniqueNickname(),
-    animal: pickCuteAnimal(),
+    clientId,
+    name: profile.name,
+    animal: profile.animal,
   };
   onlineVisitors.set(socket.id, visitor);
-  socket.emit('visitorAssigned', visitor);
+
+  socket.emit('visitorAssigned', {
+    id: clientId,
+    clientId,
+    name: profile.name,
+    animal: profile.animal,
+  });
   broadcastVisitors();
+  broadcastRarePets();
   broadcastStats();
   broadcastPublicRooms();
+
+  socket.on('equipRarePet', (pet) => {
+    const prof = clientProfiles.get(clientId);
+    if (!prof) return;
+    if (!pet) {
+      prof.rarePet = null;
+      broadcastRarePets();
+      return;
+    }
+    const rarity = pet.rarity === 'legendary' ? 'legendary' : pet.rarity === 'epic' ? 'epic' : null;
+    if (!rarity) return;
+    prof.rarePet = {
+      emoji: String(pet.emoji || '🐉').slice(0, 8),
+      name: sanitizeName(pet.name, 'Thú Hiếm'),
+      rarity,
+    };
+    broadcastRarePets();
+  });
+
+  socket.on('rarePetHatched', (pet) => {
+    const prof = clientProfiles.get(clientId);
+    if (!prof || !pet) return;
+
+    const newEmoji = String(pet.emoji || prof.animal).slice(0, 8);
+    const desiredName = sanitizeName(pet.title || pet.name, prof.name);
+
+    // Ensure uniqueness against other active clients
+    const otherNames = new Set();
+    for (const [cid, p] of clientProfiles.entries()) {
+      if (cid !== clientId && p.sockets.size > 0) otherNames.add(p.name);
+    }
+    let finalName = desiredName;
+    if (otherNames.has(finalName)) {
+      let n = 2;
+      while (otherNames.has(`${desiredName}${n}`)) n++;
+      finalName = `${desiredName}${n}`;
+    }
+
+    // Transform this browser's identity (name + spirit beast) across all its open tabs!
+    prof.name = finalName;
+    prof.animal = newEmoji;
+    for (const sid of prof.sockets) {
+      const v = onlineVisitors.get(sid);
+      if (v) {
+        v.name = finalName;
+        v.animal = newEmoji;
+      }
+      const s = io.sockets.sockets.get(sid);
+      if (s) {
+        s.emit('visitorAssigned', {
+          id: clientId,
+          clientId,
+          name: prof.name,
+          animal: prof.animal,
+        });
+      }
+    }
+
+    if (pet.rarity === 'legendary' || pet.rarity === 'epic') {
+      prof.rarePet = {
+        emoji: newEmoji,
+        name: sanitizeName(pet.name, 'Thú Hiếm'),
+        rarity: pet.rarity,
+      };
+      if (pet.rarity === 'legendary') {
+        io.emit('globalAnnouncement', {
+          text: `🎉 Xuất hiện HUYỀN THOẠI ${prof.animal} ${prof.name} đang bay lượn trên CôngTúaOnline!`,
+        });
+      }
+    }
+
+    broadcastVisitors();
+    broadcastRarePets();
+  });
 
   socket.on('createRoom', (payload = {}, ack) => {
     leaveCurrentRoom(socket);
@@ -937,10 +1071,22 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    const v = onlineVisitors.get(socket.id);
     onlineVisitors.delete(socket.id);
+    if (v) {
+      const prof = clientProfiles.get(v.clientId);
+      if (prof) {
+        prof.sockets.delete(socket.id);
+        if (prof.sockets.size === 0) {
+          // Keep profile briefly or clean up so name returns to pool when all tabs of this browser close
+          clientProfiles.delete(v.clientId);
+        }
+      }
+    }
     removeFromQueue(socket.id);
     leaveCurrentRoom(socket);
     broadcastVisitors();
+    broadcastRarePets();
     broadcastStats();
   });
 });

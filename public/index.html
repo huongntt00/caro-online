@@ -38,6 +38,7 @@
           <button type="button" class="switcher-btn" id="switchXiangqi" data-game="xiangqi">Cờ Tướng</button>
           <button type="button" class="switcher-btn" id="switchChess" data-game="chess">Cờ Vua</button>
           <button type="button" class="switcher-btn" id="switchGo" data-game="go">Cờ Vây</button>
+          <button type="button" class="switcher-btn" id="switchEgg" data-game="egg">🥚 Ấp Trứng</button>
         </nav>
       </div>
 
@@ -229,6 +230,91 @@
             </div>
           </section>
         </aside>
+      </div>
+    </main>
+
+    <!-- EGG HATCHING VIEW -->
+    <main class="egg-view hidden" id="eggView">
+      <section class="egg-header-bar">
+        <div>
+          <h1>Ấp Trứng Săn Thú Hiếm</h1>
+          <p class="hero-sub">Chạm liên tục để làm nứt trứng nở thú cưng. Nở ra thú <strong>Sử Thi</strong> hoặc <strong>Huyền Thoại</strong> sẽ tự động ra chạy chung ở background cho cả web cùng thấy! (Thắng ván cờ thưởng ngay +50 Xu).</p>
+        </div>
+        <div class="egg-wallet">
+          <div class="wallet-stat">
+            <span class="muted small">Số dư Xu</span>
+            <strong class="mono wallet-coins" id="eggCoins">100</strong>
+          </div>
+          <div class="wallet-stat">
+            <span class="muted small">Thu nhập tự động</span>
+            <strong class="mono wallet-cps" id="eggCps">+0 Xu/giây</strong>
+          </div>
+          <div class="wallet-stat">
+            <span class="muted small">Đã ấp nở</span>
+            <strong class="mono" id="eggHatchedCount">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <div class="egg-grid">
+        <!-- Left: Active Incubator + Upgrades -->
+        <section class="panel egg-incubator-panel">
+          <div class="panel-head">
+            <h2 id="activeEggName">Trứng Thường</h2>
+            <span class="pill-accent" id="activeEggCost">Miễn phí</span>
+          </div>
+
+          <div class="egg-stage">
+            <button type="button" class="egg-tap-btn" id="btnTapEgg" aria-label="Chạm để ấp trứng">
+              <span class="egg-big-emoji" id="activeEggEmoji">🥚</span>
+              <span class="egg-tap-hint">Chạm liên tục để ấp!</span>
+            </button>
+
+            <div class="egg-progress-wrap">
+              <div class="egg-progress-bar">
+                <div class="egg-progress-fill" id="eggProgressFill" style="width: 0%"></div>
+              </div>
+              <div class="egg-progress-text mono" id="eggProgressText">0 / 14 chạm</div>
+            </div>
+
+            <div class="hatch-result hidden" id="hatchResultBox" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="egg-shop-section">
+            <h3>Chọn loại trứng</h3>
+            <div class="egg-shop-list" id="eggShopList"></div>
+          </div>
+
+          <div class="egg-upgrades-section">
+            <h3>Nâng cấp Ổ Ấp</h3>
+            <div class="upgrade-row">
+              <div>
+                <strong>Lực Ấp (Tap Power)</strong>
+                <div class="muted small" id="tapUpgradeInfo">Cấp 1 (1 lực/chạm)</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnUpgradeTap">Nâng cấp (60 Xu)</button>
+            </div>
+            <div class="upgrade-row">
+              <div>
+                <strong>May Mắn (Luck)</strong>
+                <div class="muted small" id="luckUpgradeInfo">Cấp 1 (+0% tỷ lệ thú hiếm)</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnUpgradeLuck">Nâng cấp (100 Xu)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Pet Collection -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Bộ Sưu Tập Thú Cưng</h2>
+            <span class="pill-accent" id="petCollectionCount">0/20 loài</span>
+          </div>
+          <p class="muted small" style="margin-top:0;margin-bottom:14px;">
+            Thú bậc <strong>Sử Thi (Tím)</strong> và <strong>Huyền Thoại (Vàng)</strong> có thể bấm <em>"Cho chạy nền"</em> để chạy loanh quanh cùng CôngTúaOnline trên toàn web!
+          </p>
+          <div class="pet-collection-grid" id="petCollectionGrid"></div>
+        </section>
       </div>
     </main>
 
@@ -461,7 +547,8 @@
   <script src="/xiangqiAi.js"></script>
   <script src="/chessAi.js"></script>
   <script src="/goAi.js"></script>
-  <script src="/mascot.js?v=4"></script>
-  <script src="/app.js?v=5"></script>
+  <script src="/mascot.js?v=5"></script>
+  <script src="/eggGame.js?v=1"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>

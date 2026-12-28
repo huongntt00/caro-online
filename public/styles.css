@@ -221,6 +221,361 @@ body {
   }
 }
 
+/* Glowing Rare Hatched Pets in Background */
+.bg-rare-pet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  will-change: transform;
+  opacity: 0.9;
+}
+
+.rare-pet-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(15, 20, 18, 0.85);
+}
+
+.rare-pet-tag.epic {
+  color: #e9d5ff;
+  border: 1px solid rgba(192, 132, 252, 0.7);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.45);
+}
+
+.rare-pet-tag.legendary {
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.85);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.6);
+}
+
+.rare-pet-icon {
+  font-size: 3rem;
+  line-height: 1;
+  --flip: 1;
+  animation: animalHop 0.6s ease-in-out infinite alternate;
+}
+
+.rare-pet-icon.epic {
+  filter: drop-shadow(0 0 12px rgba(192, 132, 252, 0.85));
+}
+
+.rare-pet-icon.legendary {
+  filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.95));
+}
+
+/* EGG HATCHING VIEW */
+.egg-view {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 20px 44px;
+  flex: 1;
+}
+
+.egg-header-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 20px;
+  align-items: end;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.egg-header-bar h1 {
+  margin: 0 0 6px;
+  font-size: clamp(1.5rem, 2.8vw, 2.05rem);
+}
+
+.egg-wallet {
+  display: flex;
+  gap: 12px;
+}
+
+.wallet-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 112px;
+}
+
+.wallet-coins {
+  color: #facc15;
+  font-size: 1.2rem;
+}
+
+.wallet-cps {
+  color: var(--accent);
+  font-size: 0.95rem;
+}
+
+.egg-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.egg-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 18px;
+}
+
+.egg-tap-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 36px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 35%, rgba(34, 197, 139, 0.16), rgba(21, 28, 25, 0.95));
+  border: 2px solid var(--border-strong);
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.08s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.egg-tap-btn:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 26px rgba(34, 197, 139, 0.2);
+}
+
+.egg-tap-btn:active {
+  transform: scale(0.94);
+}
+
+.egg-tap-btn.crack-1 {
+  border-color: #f59e0b;
+}
+
+.egg-tap-btn.crack-2 {
+  border-color: #ef4444;
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.35);
+}
+
+.egg-big-emoji {
+  font-size: 5rem;
+  line-height: 1;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+}
+
+.egg-tap-hint {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.egg-shake .egg-big-emoji {
+  animation: eggShake 0.18s ease-in-out;
+}
+
+@keyframes eggShake {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-12deg) scale(1.06); }
+  60% { transform: rotate(10deg) scale(1.06); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+.egg-progress-wrap {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.egg-progress-bar {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.egg-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #22c58b, #facc15);
+  transition: width 0.14s ease;
+}
+
+.egg-progress-text {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.hatch-result {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hatch-result-emoji {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.egg-shop-section,
+.egg-upgrades-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+}
+
+.egg-shop-section h3,
+.egg-upgrades-section h3 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+}
+
+.egg-shop-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.egg-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.egg-choice.active {
+  border-color: var(--accent);
+  background: rgba(34, 197, 139, 0.1);
+}
+
+.egg-choice-emoji {
+  font-size: 1.7rem;
+}
+
+.egg-choice-info {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+}
+
+.upgrade-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.pet-collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 10px;
+}
+
+.pet-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+
+.pet-card.locked {
+  opacity: 0.45;
+}
+
+.pet-card.equipped {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.pet-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rarity-pill {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+.rarity-pill.rar-common { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
+.rarity-pill.rar-rare { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+.rarity-pill.rar-epic { background: rgba(168, 85, 247, 0.25); color: #e9d5ff; }
+.rarity-pill.rar-legendary { background: rgba(245, 158, 11, 0.28); color: #fde047; }
+
+.pet-card.rar-epic.owned { border-color: rgba(168, 85, 247, 0.5); }
+.pet-card.rar-legendary.owned { border-color: rgba(250, 204, 21, 0.65); background: rgba(245, 158, 11, 0.06); }
+
+.pet-card-emoji {
+  font-size: 2.3rem;
+  line-height: 1.1;
+  margin: 4px 0;
+}
+
+.pet-card-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.pet-card-cps {
+  font-size: 0.74rem;
+}
+
+.pet-equip-btn {
+  margin-top: 6px;
+  width: 100%;
+  font-size: 0.74rem;
+  padding: 4px 8px;
+}
+
 /* App Shell */
 .app-shell {
   position: relative;
@@ -1993,7 +2348,9 @@ body {
 
 /* Responsive */
 @media (max-width: 960px) {
-  .lobby-hero {
+  .lobby-hero,
+  .egg-header-bar,
+  .egg-grid {
     grid-template-columns: 1fr;
     align-items: stretch;
   }
@@ -2066,7 +2423,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.bg-mascot-img):not(.mascot-tag):not(.bg-princess-img):not(.princess-tag):not(.visitor-animal):not(.visitor-tag),
+  *:not(.bg-mascot-img):not(.mascot-tag):not(.bg-princess-img):not(.princess-tag):not(.visitor-animal):not(.visitor-tag):not(.rare-pet-icon):not(.rare-pet-tag):not(.egg-big-emoji),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;

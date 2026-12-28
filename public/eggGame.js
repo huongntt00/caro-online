@@ -1,0 +1,424 @@
+(function (root) {
+  const STORAGE_KEY = 'congtua_egg_save_v1';
+
+  const EGG_TYPES = [
+    {
+      id: 'basic',
+      name: 'Trứng Thường',
+      emoji: '🥚',
+      cost: 0,
+      taps: 14,
+      desc: 'Miễn phí, nở nhanh — cơ hội ra Thường & Hiếm.',
+      weights: { common: 72, rare: 23, epic: 4.5, legendary: 0.5 },
+    },
+    {
+      id: 'forest',
+      name: 'Trứng Rừng Xanh',
+      emoji: '🟢',
+      cost: 80,
+      taps: 20,
+      desc: 'Tỷ lệ cao ra thú Hiếm & Sử Thi.',
+      weights: { common: 30, rare: 48, epic: 19, legendary: 3 },
+    },
+    {
+      id: 'royal',
+      name: 'Trứng Hoàng Gia',
+      emoji: '👑',
+      cost: 240,
+      taps: 28,
+      desc: 'Trứng của CôngTúa — dễ ra Sử Thi & Huyền Thoại.',
+      weights: { common: 5, rare: 35, epic: 44, legendary: 16 },
+    },
+    {
+      id: 'mythic',
+      name: 'Trứng Thần Thoại',
+      emoji: '✨',
+      cost: 550,
+      taps: 36,
+      desc: '100% ra Sử Thi trở lên, tỷ lệ Huyền Thoại cực cao!',
+      weights: { common: 0, rare: 0, epic: 55, legendary: 45 },
+    },
+  ];
+
+  const PET_CATALOG = [
+    // Common
+    { id: 'chick', name: 'Gà Con', title: 'GàConChạyBộ', emoji: '🐣', rarity: 'common', cps: 1 },
+    { id: 'puppy', name: 'Cún Con', title: 'CúnConNgáoNgơ', emoji: '🐶', rarity: 'common', cps: 1 },
+    { id: 'kitten', name: 'Mèo Mướp', title: 'MèoMướpBéoTròn', emoji: '🐱', rarity: 'common', cps: 1 },
+    { id: 'piggy', name: 'Heo Hồng', title: 'HeoHồngMấtPhanh', emoji: '🐷', rarity: 'common', cps: 2 },
+    { id: 'bunny', name: 'Thỏ Trắng', title: 'ThỏTrắngSiêuTốc', emoji: '🐰', rarity: 'common', cps: 2 },
+    { id: 'ducky', name: 'Vịt Vàng', title: 'VịtVàngBơiNgửa', emoji: '🦆', rarity: 'common', cps: 2 },
+    // Rare
+    { id: 'fox', name: 'Cáo Lửa', title: 'CáoLửaTinhNghịch', emoji: '🦊', rarity: 'rare', cps: 5 },
+    { id: 'panda', name: 'Gấu Trúc', title: 'GấuTrúcLườiBiếng', emoji: '🐼', rarity: 'rare', cps: 5 },
+    { id: 'owl', name: 'Cú Mèo', title: 'CúMèoThứcĐêm', emoji: '🦉', rarity: 'rare', cps: 6 },
+    { id: 'penguin', name: 'Cánh Cụt', title: 'CánhCụtLạnhLùng', emoji: '🐧', rarity: 'rare', cps: 6 },
+    { id: 'raccoon', name: 'Gấu Mèo', title: 'GấuMèoTrộmVặt', emoji: '🦝', rarity: 'rare', cps: 7 },
+    { id: 'frogking', name: 'Ếch Xanh', title: 'ẾchVươngMiện', emoji: '🐸', rarity: 'rare', cps: 7 },
+    // Epic (can roam background!)
+    { id: 'lion', name: 'Sư Tử Vàng', title: 'SưTửVàngUyNghi', emoji: '🦁', rarity: 'epic', cps: 16 },
+    { id: 'tiger', name: 'Hổ Bạch', title: 'HổBạchVương', emoji: '🐯', rarity: 'epic', cps: 18 },
+    { id: 'unicorn', name: 'Kỳ Lân', title: 'KỳLânCầuVồng', emoji: '🦄', rarity: 'epic', cps: 22 },
+    { id: 'shark', name: 'Cá Mập Bạc', title: 'CáMậpBạcBiểnSâu', emoji: '🦈', rarity: 'epic', cps: 20 },
+    // Legendary (golden glow + global announcement + roam background!)
+    { id: 'dragon', name: 'Rồng Lửa', title: 'RồngLửaTốiThượng', emoji: '🐉', rarity: 'legendary', cps: 55 },
+    { id: 'phoenix', name: 'Phượng Hoàng', title: 'PhượngHoàngLửa', emoji: '🦚', rarity: 'legendary', cps: 60 },
+    { id: 'trex', name: 'Khủng Long Vàng', title: 'KhủngLongHoàngKim', emoji: '🦖', rarity: 'legendary', cps: 65 },
+    { id: 'crown_cat', name: 'Mèo Hoàng Đế', title: 'MèoHoàngĐế', emoji: '🐈', rarity: 'legendary', cps: 75 },
+  ];
+
+  const RARITY_META = {
+    common: { label: 'Thường', cls: 'rar-common' },
+    rare: { label: 'Hiếm', cls: 'rar-rare' },
+    epic: { label: 'Sử Thi', cls: 'rar-epic' },
+    legendary: { label: 'Huyền Thoại', cls: 'rar-legendary' },
+  };
+
+  let save = {
+    coins: 100,
+    tapLevel: 1,
+    luckLevel: 1,
+    totalHatched: 0,
+    selectedEggId: 'basic',
+    currentProgress: 0,
+    collection: {}, // petId -> count
+    equippedPetId: null, // epic or legendary pet roaming background
+  };
+
+  let socketRef = null;
+  let toastFn = () => {};
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        save = { ...save, ...parsed, collection: parsed.collection || {} };
+      }
+    } catch (_e) {}
+  }
+
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    } catch (_e) {}
+  }
+
+  function getEggById(id) {
+    return EGG_TYPES.find((e) => e.id === id) || EGG_TYPES[0];
+  }
+
+  function getPetById(id) {
+    return PET_CATALOG.find((p) => p.id === id) || null;
+  }
+
+  function getTapPower() {
+    return 1 + (save.tapLevel - 1) * 1;
+  }
+
+  function getTapUpgradeCost() {
+    return Math.floor(60 * Math.pow(1.65, save.tapLevel - 1));
+  }
+
+  function getLuckUpgradeCost() {
+    return Math.floor(100 * Math.pow(1.75, save.luckLevel - 1));
+  }
+
+  function getCoinsPerSec() {
+    let total = 0;
+    for (const [petId, count] of Object.entries(save.collection)) {
+      const p = getPetById(petId);
+      if (p && count > 0) {
+        total += p.cps * Math.min(count, 5);
+      }
+    }
+    return total;
+  }
+
+  function rollPet(egg) {
+    const luckBoost = (save.luckLevel - 1) * 0.14;
+    const w = {
+      common: Math.max(0, egg.weights.common * Math.max(0.25, 1 - luckBoost * 0.6)),
+      rare: egg.weights.rare,
+      epic: egg.weights.epic * (1 + luckBoost),
+      legendary: egg.weights.legendary * (1 + luckBoost * 1.4),
+    };
+    const sum = w.common + w.rare + w.epic + w.legendary;
+    let r = Math.random() * sum;
+    let chosenRarity = 'common';
+    for (const key of ['legendary', 'epic', 'rare', 'common']) {
+      if (r < w[key]) {
+        chosenRarity = key;
+        break;
+      }
+      r -= w[key];
+    }
+    const pool = PET_CATALOG.filter((p) => p.rarity === chosenRarity);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  // DOM elements (populated on init)
+  let dom = {};
+
+  function renderAll() {
+    if (!dom.coinsEl) return;
+    const egg = getEggById(save.selectedEggId);
+    const pct = Math.min(100, Math.round((save.currentProgress / egg.taps) * 100));
+
+    dom.coinsEl.textContent = Math.floor(save.coins).toLocaleString('vi-VN');
+    dom.cpsEl.textContent = `+${getCoinsPerSec()} Xu/giây`;
+    dom.hatchedCountEl.textContent = String(save.totalHatched);
+
+    dom.activeEggEmoji.textContent = egg.emoji;
+    dom.activeEggName.textContent = egg.name;
+    dom.activeEggCost.textContent = egg.cost > 0 ? `Phí ấp: ${egg.cost} Xu` : 'Miễn phí';
+    dom.progressFill.style.width = `${pct}%`;
+    dom.progressText.textContent = `${Math.min(save.currentProgress, egg.taps)} / ${egg.taps} chạm`;
+
+    // Crack stage visual
+    dom.eggBtn.classList.toggle('crack-1', pct >= 35 && pct < 70);
+    dom.eggBtn.classList.toggle('crack-2', pct >= 70);
+
+    // Egg selector cards
+    dom.eggShop.innerHTML = '';
+    EGG_TYPES.forEach((e) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `egg-choice${e.id === save.selectedEggId ? ' active' : ''}`;
+      btn.innerHTML = `
+        <span class="egg-choice-emoji">${e.emoji}</span>
+        <span class="egg-choice-info">
+          <strong>${e.name}</strong>
+          <span class="muted small">${e.cost > 0 ? `${e.cost} Xu` : 'Miễn phí'} · ${e.taps} chạm</span>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        if (save.selectedEggId !== e.id) {
+          save.selectedEggId = e.id;
+          save.currentProgress = 0;
+          persistSave();
+          renderAll();
+        }
+      });
+      dom.eggShop.appendChild(btn);
+    });
+
+    // Upgrades
+    const tapCost = getTapUpgradeCost();
+    dom.tapLvText.textContent = `Cấp ${save.tapLevel} (${getTapPower()} lực/chạm)`;
+    dom.btnUpgradeTap.textContent = `Nâng cấp (${tapCost} Xu)`;
+    dom.btnUpgradeTap.disabled = save.coins < tapCost;
+
+    const luckCost = getLuckUpgradeCost();
+    const luckPct = (save.luckLevel - 1) * 14;
+    dom.luckLvText.textContent = `Cấp ${save.luckLevel} (+${luckPct}% tỷ lệ thú hiếm)`;
+    dom.btnUpgradeLuck.textContent = `Nâng cấp (${luckCost} Xu)`;
+    dom.btnUpgradeLuck.disabled = save.coins < luckCost;
+
+    // Collection grid
+    dom.petGrid.innerHTML = '';
+    const ownedUnique = Object.keys(save.collection).filter((k) => save.collection[k] > 0).length;
+    dom.collectionCountEl.textContent = `${ownedUnique}/${PET_CATALOG.length} loài`;
+
+    PET_CATALOG.forEach((p) => {
+      const count = save.collection[p.id] || 0;
+      const owned = count > 0;
+      const canRoam = owned && (p.rarity === 'epic' || p.rarity === 'legendary');
+      const isEquipped = save.equippedPetId === p.id;
+      const meta = RARITY_META[p.rarity];
+
+      const card = document.createElement('div');
+      card.className = `pet-card ${meta.cls}${owned ? ' owned' : ' locked'}${isEquipped ? ' equipped' : ''}`;
+      card.innerHTML = `
+        <div class="pet-card-top">
+          <span class="rarity-pill ${meta.cls}">${meta.label}</span>
+          ${owned ? `<span class="mono small">×${count}</span>` : ''}
+        </div>
+        <div class="pet-card-emoji">${owned ? p.emoji : '❓'}</div>
+        <div class="pet-card-name">${owned ? p.name : 'Chưa mở khóa'}</div>
+        <div class="pet-card-cps muted">${owned ? `+${p.cps} Xu/s` : '???'}</div>
+        ${
+          canRoam
+            ? `<button type="button" class="btn btn-sm ${isEquipped ? 'btn-primary' : 'btn-outline'} pet-equip-btn">${
+                isEquipped ? 'Đang chạy nền' : 'Cho chạy nền'
+              }</button>`
+            : ''
+        }
+      `;
+      if (canRoam) {
+        card.querySelector('.pet-equip-btn').addEventListener('click', () => {
+          save.equippedPetId = isEquipped ? null : p.id;
+          persistSave();
+          syncEquippedToServer();
+          renderAll();
+        });
+      }
+      dom.petGrid.appendChild(card);
+    });
+  }
+
+  function syncEquippedToServer() {
+    if (!socketRef || !socketRef.connected) return;
+    const pet = save.equippedPetId ? getPetById(save.equippedPetId) : null;
+    if (pet && (pet.rarity === 'epic' || pet.rarity === 'legendary')) {
+      socketRef.emit('equipRarePet', {
+        emoji: pet.emoji,
+        name: pet.name,
+        rarity: pet.rarity,
+      });
+    } else {
+      socketRef.emit('equipRarePet', null);
+    }
+  }
+
+  function handleEggTap() {
+    const egg = getEggById(save.selectedEggId);
+
+    // If starting a paid egg at progress 0, deduct cost first
+    if (save.currentProgress === 0 && egg.cost > 0) {
+      if (save.coins < egg.cost) {
+        toastFn(`Cần ${egg.cost} Xu để bắt đầu ấp ${egg.name}! (Thắng cờ hoặc chạm Trứng Thường để kiếm Xu)`);
+        return;
+      }
+      save.coins -= egg.cost;
+    }
+
+    save.currentProgress += getTapPower();
+    save.coins += 2; // Bonus coins per tap
+
+    // Shake animation
+    dom.eggBtn.classList.remove('egg-shake');
+    void dom.eggBtn.offsetWidth;
+    dom.eggBtn.classList.add('egg-shake');
+    if (root.CaroAudio) root.CaroAudio.playStone(true);
+
+    if (save.currentProgress >= egg.taps) {
+      // HATCH!
+      save.currentProgress = 0;
+      save.totalHatched += 1;
+      const pet = rollPet(egg);
+      save.collection[pet.id] = (save.collection[pet.id] || 0) + 1;
+
+      const meta = RARITY_META[pet.rarity];
+      dom.hatchResultBox.className = `hatch-result ${meta.cls}`;
+      dom.hatchResultBox.innerHTML = `
+        <span class="hatch-result-emoji">${pet.emoji}</span>
+        <div>
+          <strong>Nở ra ${pet.name} (${pet.title})!</strong>
+          <span class="rarity-pill ${meta.cls}">${meta.label}</span>
+          <div class="muted small">${
+            pet.rarity === 'epic' || pet.rarity === 'legendary'
+              ? 'Tên & linh thú của bạn đã biến hình thành thú hiếm và chạy chung ở background!'
+              : `Tên & linh thú của bạn đã đổi thành ${pet.emoji} ${pet.title} (+${pet.cps} Xu/giây).`
+          }</div>
+        </div>
+      `;
+      dom.hatchResultBox.classList.remove('hidden');
+
+      // Always transform browser's identity (name + spirit beast) to the newly hatched pet!
+      if (pet.rarity === 'epic' || pet.rarity === 'legendary') {
+        save.equippedPetId = pet.id;
+        if (root.CaroAudio) root.CaroAudio.playWin();
+      } else {
+        if (root.CaroAudio) root.CaroAudio.playChat();
+      }
+      if (socketRef && socketRef.connected) {
+        socketRef.emit('rarePetHatched', {
+          emoji: pet.emoji,
+          name: pet.name,
+          title: pet.title,
+          rarity: pet.rarity,
+        });
+      }
+    }
+
+    persistSave();
+    renderAll();
+  }
+
+  function rewardGameWin(amount = 50) {
+    save.coins += amount;
+    persistSave();
+    renderAll();
+  }
+
+  function init({ socket, showToast }) {
+    socketRef = socket;
+    toastFn = showToast || (() => {});
+    loadSave();
+
+    dom = {
+      coinsEl: document.getElementById('eggCoins'),
+      cpsEl: document.getElementById('eggCps'),
+      hatchedCountEl: document.getElementById('eggHatchedCount'),
+      eggBtn: document.getElementById('btnTapEgg'),
+      activeEggEmoji: document.getElementById('activeEggEmoji'),
+      activeEggName: document.getElementById('activeEggName'),
+      activeEggCost: document.getElementById('activeEggCost'),
+      progressFill: document.getElementById('eggProgressFill'),
+      progressText: document.getElementById('eggProgressText'),
+      hatchResultBox: document.getElementById('hatchResultBox'),
+      eggShop: document.getElementById('eggShopList'),
+      tapLvText: document.getElementById('tapUpgradeInfo'),
+      btnUpgradeTap: document.getElementById('btnUpgradeTap'),
+      luckLvText: document.getElementById('luckUpgradeInfo'),
+      btnUpgradeLuck: document.getElementById('btnUpgradeLuck'),
+      petGrid: document.getElementById('petCollectionGrid'),
+      collectionCountEl: document.getElementById('petCollectionCount'),
+    };
+
+    if (dom.eggBtn) {
+      dom.eggBtn.addEventListener('click', handleEggTap);
+    }
+    if (dom.btnUpgradeTap) {
+      dom.btnUpgradeTap.addEventListener('click', () => {
+        const cost = getTapUpgradeCost();
+        if (save.coins < cost) return;
+        save.coins -= cost;
+        save.tapLevel += 1;
+        persistSave();
+        renderAll();
+      });
+    }
+    if (dom.btnUpgradeLuck) {
+      dom.btnUpgradeLuck.addEventListener('click', () => {
+        const cost = getLuckUpgradeCost();
+        if (save.coins < cost) return;
+        save.coins -= cost;
+        save.luckLevel += 1;
+        persistSave();
+        renderAll();
+      });
+    }
+
+    // Idle income ticker (1x per second)
+    setInterval(() => {
+      const cps = getCoinsPerSec();
+      if (cps > 0) {
+        save.coins += cps;
+        persistSave();
+        if (dom.coinsEl) dom.coinsEl.textContent = Math.floor(save.coins).toLocaleString('vi-VN');
+        if (dom.btnUpgradeTap) dom.btnUpgradeTap.disabled = save.coins < getTapUpgradeCost();
+        if (dom.btnUpgradeLuck) dom.btnUpgradeLuck.disabled = save.coins < getLuckUpgradeCost();
+      }
+    }, 1000);
+
+    // Sync equipped rare pet on socket connect
+    if (socketRef) {
+      socketRef.on('connect', () => {
+        setTimeout(syncEquippedToServer, 300);
+      });
+      if (socketRef.connected) {
+        setTimeout(syncEquippedToServer, 300);
+      }
+    }
+
+    renderAll();
+  }
+
+  root.EggGame = {
+    init,
+    rewardGameWin,
+    renderAll,
+  };
+})(window);

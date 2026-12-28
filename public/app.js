@@ -11,7 +11,39 @@
   const SFX = window.CaroAudio;
 
   const HOSHI_KEYS = new Set(['3,3', '3,11', '7,7', '11,3', '11,11']);
-  const socket = typeof io === 'function' ? io({ autoConnect: true }) : null;
+
+  // Persistent per-browser identity so multiple tabs in the same browser share the exact same nickname
+  function getOrCreateClientId() {
+    let id = localStorage.getItem('congtua_client_id_v1');
+    if (!id) {
+      id =
+        (typeof crypto !== 'undefined' && crypto.randomUUID && crypto.randomUUID()) ||
+        `ct_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem('congtua_client_id_v1', id);
+    }
+    return id;
+  }
+
+  const MY_CLIENT_ID = getOrCreateClientId();
+  const savedProfile = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('congtua_profile_v1') || 'null');
+    } catch (_e) {
+      return null;
+    }
+  })();
+
+  const socket =
+    typeof io === 'function'
+      ? io({
+          autoConnect: true,
+          auth: {
+            clientId: MY_CLIENT_ID,
+            preferredName: savedProfile?.name || '',
+            preferredAnimal: savedProfile?.animal || '',
+          },
+        })
+      : null;
 
   const state = {
     lobbyGame: 'caro', // 'caro' | 'xiangqi' | 'chess' | 'go'
@@ -88,6 +120,7 @@
     btnCloseRules: document.getElementById('btnCloseRules'),
 
     lobbyView: document.getElementById('lobbyView'),
+    eggView: document.getElementById('eggView'),
     arenaView: document.getElementById('arenaView'),
     lobbyHeadline: document.getElementById('lobbyHeadline'),
     lobbySubhead: document.getElementById('lobbySubhead'),
@@ -230,6 +263,14 @@
   function setLobbyGame(gt) {
     state.lobbyGame = gt;
     els.switchBtns.forEach((b) => b.classList.toggle('active', b.dataset.game === gt));
+
+    const isEgg = gt === 'egg';
+    els.eggView.classList.toggle('hidden', !isEgg);
+    els.lobbyView.classList.toggle('hidden', isEgg);
+    if (isEgg) {
+      if (window.EggGame) window.EggGame.renderAll();
+      return;
+    }
 
     const isCaro = gt === 'caro';
     const isGo = gt === 'go';
@@ -1067,6 +1108,7 @@
     state.animating = false;
 
     els.lobbyView.classList.add('hidden');
+    els.eggView.classList.add('hidden');
     els.arenaView.classList.remove('hidden');
 
     els.caroStage.classList.toggle('hidden', gameType !== 'caro');
@@ -1095,7 +1137,13 @@
     state.aiPicked = null;
     state.animating = false;
     els.arenaView.classList.add('hidden');
-    els.lobbyView.classList.remove('hidden');
+    if (state.lobbyGame === 'egg') {
+      els.eggView.classList.remove('hidden');
+      els.lobbyView.classList.add('hidden');
+    } else {
+      els.eggView.classList.add('hidden');
+      els.lobbyView.classList.remove('hidden');
+    }
 
     if (window.location.search.includes('room=')) {
       const url = new URL(window.location.href);
@@ -1660,8 +1708,15 @@
         }
       }
       if (prevStatus !== 'finished' && state.status === 'finished') {
-        if (state.winner === state.mySymbol) SFX.playWin();
-        else if (state.winner && state.winner !== 'DRAW') SFX.playLose();
+        if (state.winner === state.mySymbol) {
+          SFX.playWin();
+          if (window.EggGame) {
+            window.EggGame.rewardGameWin(50);
+            showToast('Thắng ván cờ! Nhận thưởng +50 Xu Ấp Trứng!');
+          }
+        } else if (state.winner && state.winner !== 'DRAW') {
+          SFX.playLose();
+        }
       }
     }
 
@@ -1756,12 +1811,26 @@
         state.myAnimal = v.animal || '🐾';
         if (els.userDisplayName) els.userDisplayName.textContent = v.name;
         if (els.userAnimalIcon) els.userAnimalIcon.textContent = state.myAnimal;
+        try {
+          localStorage.setItem(
+            'congtua_profile_v1',
+            JSON.stringify({ name: v.name, animal: state.myAnimal })
+          );
+        } catch (_e) {}
       }
     });
     socket.on('visitorsUpdate', (list) => {
       if (window.BgRoamers) {
-        window.BgRoamers.syncVisitors(list, socket.id);
+        window.BgRoamers.syncVisitors(list, MY_CLIENT_ID);
       }
+    });
+    socket.on('rarePetsUpdate', (pets) => {
+      if (window.BgRoamers) {
+        window.BgRoamers.syncRarePets(pets);
+      }
+    });
+    socket.on('globalAnnouncement', ({ text }) => {
+      if (text) showToast(text);
     });
     socket.on('publicRooms', (list) => renderPublicRooms(list));
     socket.on('roomState', (room) => {
@@ -2030,5 +2099,8 @@
   initCaroBoardDOM();
   initXiangqiBoardDOM();
   initChessBoardDOM();
+  if (window.EggGame) {
+    window.EggGame.init({ socket, showToast });
+  }
   setLobbyGame('caro');
 })();
