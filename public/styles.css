@@ -124,6 +124,13 @@ body {
   padding: 3px 8px;
 }
 
+.brand-logo-img {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  display: block;
+}
+
 .mark-x {
   color: var(--piece-x);
 }
