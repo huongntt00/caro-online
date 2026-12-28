@@ -544,7 +544,7 @@
       return;
     }
 
-    const srcChild = srcCell ? srcCell.querySelector('.xq-piece, .chess-piece') : null;
+    const srcChild = srcCell ? srcCell.querySelector('.xq-piece, .chess-piece-img') : null;
     if (srcChild) srcChild.style.visibility = 'hidden';
 
     const flyer = document.createElement('div');
@@ -726,10 +726,12 @@
 
         if (piece) {
           const info = CH.PIECE_INFO[piece];
-          const span = document.createElement('span');
-          span.className = `chess-piece ${piece[0] === 'w' ? 'white' : 'black'}`;
-          span.textContent = info.glyph;
-          cell.appendChild(span);
+          const img = document.createElement('img');
+          img.className = 'chess-piece-img';
+          img.src = `/assets/chess/${piece}.svg`;
+          img.alt = info ? info.vi : piece;
+          img.draggable = false;
+          cell.appendChild(img);
         }
 
         const isLegal = legalSet.has(key);
@@ -750,10 +752,12 @@
         return;
       }
       list.forEach((p) => {
-        const span = document.createElement('span');
-        span.className = 'chess-cap-glyph';
-        span.textContent = CH.PIECE_INFO[p]?.glyph || p;
-        container.appendChild(span);
+        const img = document.createElement('img');
+        img.className = 'chess-cap-img';
+        img.src = `/assets/chess/${p}.svg`;
+        img.alt = CH.PIECE_INFO[p]?.vi || p;
+        img.draggable = false;
+        container.appendChild(img);
       });
     };
     renderCap(els.chessCapturedByWhite, state.captured.w);
@@ -1492,7 +1496,6 @@
           }
           const piece = state.board[move.fromRow][move.fromCol];
           const info = CH.PIECE_INFO[piece];
-          const colorCls = piece[0] === 'w' ? 'white' : 'black';
           const fView = chessBoardToView(move.fromRow, move.fromCol);
           const tView = chessBoardToView(move.toRow, move.toCol);
           state.aiPicked = null;
@@ -1503,7 +1506,7 @@
             fView,
             tView,
             chessCellNodes[fView[0]]?.[fView[1]],
-            `<span class="chess-piece ${colorCls}">${info.glyph}</span>`,
+            `<img class="chess-piece-img" src="/assets/chess/${piece}.svg" alt="${info?.vi || piece}" draggable="false" />`,
             'chess-moving-piece',
             400,
             () => {

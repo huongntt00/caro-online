@@ -1252,11 +1252,11 @@ body {
 }
 
 .chess-cell.light {
-  background: #edd6b0;
+  background: #ede9df;
 }
 
 .chess-cell.dark {
-  background: #b58863;
+  background: #a57757;
 }
 
 .chess-cell.last-from,
@@ -1319,23 +1319,21 @@ body {
   right: 3px;
 }
 
-.chess-piece {
+.chess-piece-img {
   position: relative;
   z-index: 2;
-  font-size: clamp(1.5rem, 4.4vw, 2.8rem);
-  line-height: 1;
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
   pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.34));
   transition: transform 0.14s ease;
 }
 
-.chess-piece.white {
-  color: #fffdf8;
-  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.55), 0 0 2px rgba(0, 0, 0, 0.8);
-}
-
-.chess-piece.black {
-  color: #161a1d;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.35);
+.chess-cell.selected .chess-piece-img,
+.chess-cell.ai-picked .chess-piece-img {
+  transform: translateY(-3px) scale(1.06);
 }
 
 .chess-moving-piece {
@@ -1349,9 +1347,16 @@ body {
   will-change: transform;
 }
 
-.chess-cap-glyph {
-  font-size: 1.05rem;
-  line-height: 1;
+.chess-moving-piece .chess-piece-img {
+  transform: scale(1.08);
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.48));
+}
+
+.chess-cap-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  vertical-align: middle;
 }
 
 /* GO BOARD (9x9 / 13x13) */
