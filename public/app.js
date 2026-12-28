@@ -728,7 +728,7 @@
           const info = CH.PIECE_INFO[piece];
           const img = document.createElement('img');
           img.className = 'chess-piece-img';
-          img.src = `/assets/chess/${piece}.svg`;
+          img.src = `/assets/chess/${piece}.svg?v=2`;
           img.alt = info ? info.vi : piece;
           img.draggable = false;
           cell.appendChild(img);
@@ -754,7 +754,7 @@
       list.forEach((p) => {
         const img = document.createElement('img');
         img.className = 'chess-cap-img';
-        img.src = `/assets/chess/${p}.svg`;
+        img.src = `/assets/chess/${p}.svg?v=2`;
         img.alt = CH.PIECE_INFO[p]?.vi || p;
         img.draggable = false;
         container.appendChild(img);
@@ -1506,7 +1506,7 @@
             fView,
             tView,
             chessCellNodes[fView[0]]?.[fView[1]],
-            `<img class="chess-piece-img" src="/assets/chess/${piece}.svg" alt="${info?.vi || piece}" draggable="false" />`,
+            `<img class="chess-piece-img" src="/assets/chess/${piece}.svg?v=2" alt="${info?.vi || piece}" draggable="false" />`,
             'chess-moving-piece',
             400,
             () => {
