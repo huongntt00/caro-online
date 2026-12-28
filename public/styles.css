@@ -40,6 +40,7 @@ body {
   font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   line-height: 1.5;
   min-height: 100dvh;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -2542,17 +2543,166 @@ body {
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .topbar {
-    padding: 0 10px;
+    height: auto;
+    padding: 8px 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .topbar-left {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .brand {
+    justify-content: flex-start;
   }
 
   .brand-title {
+    display: inline;
+    font-size: 0.96rem;
+  }
+
+  .game-switcher {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    justify-content: flex-start;
+  }
+
+  .game-switcher::-webkit-scrollbar {
     display: none;
+  }
+
+  .switcher-btn {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+
+  .topbar-right {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
   }
 
   .status-pill {
     display: none;
+  }
+
+  .icon-btn {
+    padding: 5px 9px;
+    font-size: 0.76rem;
+  }
+
+  .user-badge-pill {
+    width: 100%;
+    justify-content: space-between;
+    padding: 5px 10px;
+    font-size: 0.78rem;
+    order: -1;
+  }
+
+  .user-badge-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 150px;
+  }
+
+  .lobby-view,
+  .egg-view {
+    padding: 14px 12px 28px;
+  }
+
+  .lobby-hero,
+  .egg-header-bar {
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    gap: 12px;
+  }
+
+  .lobby-hero h1,
+  .egg-header-bar h1 {
+    font-size: 1.28rem;
+    line-height: 1.25;
+  }
+
+  .hero-sub {
+    font-size: 0.84rem;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  .egg-wallet {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .wallet-stat {
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  .wallet-buy-btn {
+    padding: 10px 12px;
+    font-size: 0.84rem;
+  }
+
+  .egg-shop-list {
+    grid-template-columns: 1fr;
+  }
+
+  .pet-collection-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .topup-packages {
+    grid-template-columns: 1fr;
+  }
+
+  /* Keep background roamers subtle on small mobile screens so text stays super readable */
+  .bg-mascot,
+  .bg-princess,
+  .bg-visitor,
+  .bg-rare-pet {
+    opacity: 0.36;
+  }
+
+  .bg-mascot img {
+    width: 58px;
+    height: 48px;
+  }
+
+  .bg-princess-img {
+    width: 60px;
+    height: 72px;
+  }
+
+  .visitor-animal {
+    font-size: 1.85rem;
+  }
+
+  .rare-pet-icon {
+    font-size: 2.2rem;
+  }
+
+  .mascot-tag,
+  .princess-tag,
+  .visitor-tag,
+  .rare-pet-tag {
+    font-size: 0.6rem;
+    padding: 1px 6px;
   }
 
   .online-actions-row,
@@ -2576,7 +2726,9 @@ body {
     padding: 8px 8px 10px 6px;
   }
 
-  .xq-board-frame {
+  .xq-board-frame,
+  .chess-board-frame,
+  .go-board-frame {
     padding: 6px;
   }
 }
