@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
+const { Pool } = require('pg');
 const {
   BOARD_SIZE,
   createBoard,
@@ -27,9 +28,19 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/shared', express.static(path.join(__dirname, 'shared')));
 
 // ===== ACCOUNT AUTH & CLOUD SYNC (Email / Phone + Password) =====
+// Supports permanent PostgreSQL via DATABASE_URL (Neon / Supabase / Render Postgres) with local JSON fallback.
 const DATA_DIR = path.join(__dirname, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SESSION_SECRET = process.env.SESSION_SECRET || 'congtuaonline_session_secret_v1';
+const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
+
+const pgPool = DATABASE_URL
+  ? new Pool({
+      connectionString: DATABASE_URL,
+      ssl: { rejectUnauthorized: false },
+    })
+  : null;
+let dbMode = 'file';
 
 const usersByIdentifier = new Map(); // normalized email/phone -> user record
 const usersById = new Map(); // accountId -> user record
@@ -53,6 +64,7 @@ function loadUsersFromDisk() {
 }
 
 function saveUsersToDisk() {
+  if (pgPool && dbMode === 'postgres') return;
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmp = `${USERS_FILE}.tmp`;
@@ -60,6 +72,77 @@ function saveUsersToDisk() {
     fs.renameSync(tmp, USERS_FILE);
   } catch (err) {
     console.error('Failed to save users.json:', err.message);
+  }
+}
+
+async function persistUser(user) {
+  if (pgPool && dbMode === 'postgres') {
+    try {
+      await pgPool.query(
+        `INSERT INTO users (account_id, identifier, password_hash, name, animal, egg_data, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+         ON CONFLICT (account_id) DO UPDATE SET
+           name = EXCLUDED.name,
+           animal = EXCLUDED.animal,
+           egg_data = EXCLUDED.egg_data`,
+        [
+          user.accountId,
+          user.identifier,
+          user.passwordHash,
+          user.name,
+          user.animal,
+          JSON.stringify(user.eggData || null),
+          user.createdAt || Date.now(),
+        ]
+      );
+    } catch (err) {
+      console.error('PostgreSQL persistUser error:', err.message);
+    }
+    return;
+  }
+  saveUsersToDisk();
+}
+
+async function initUserStore() {
+  if (!pgPool) {
+    loadUsersFromDisk();
+    dbMode = 'file';
+    return;
+  }
+  try {
+    await pgPool.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        account_id TEXT PRIMARY KEY,
+        identifier TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        name TEXT NOT NULL,
+        animal TEXT NOT NULL,
+        egg_data JSONB,
+        created_at BIGINT NOT NULL
+      )
+    `);
+    const res = await pgPool.query(
+      'SELECT account_id, identifier, password_hash, name, animal, egg_data, created_at FROM users'
+    );
+    for (const row of res.rows) {
+      const u = {
+        accountId: row.account_id,
+        identifier: row.identifier,
+        passwordHash: row.password_hash,
+        name: row.name,
+        animal: row.animal,
+        eggData: row.egg_data || null,
+        createdAt: Number(row.created_at) || Date.now(),
+      };
+      usersByIdentifier.set(u.identifier, u);
+      usersById.set(u.accountId, u);
+    }
+    dbMode = 'postgres';
+    console.log(`PostgreSQL connected: loaded ${usersById.size} user(s).`);
+  } catch (err) {
+    console.error('PostgreSQL init failed, falling back to local file:', err.message);
+    loadUsersFromDisk();
+    dbMode = 'file';
   }
 }
 
@@ -120,9 +203,7 @@ function publicUserPayload(u) {
   };
 }
 
-loadUsersFromDisk();
-
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', async (req, res) => {
   const { identifier, password, currentEggData, currentName, currentAnimal } = req.body || {};
   const norm = normalizeIdentifier(identifier);
   if (!norm) {
@@ -148,7 +229,7 @@ app.post('/api/auth/register', (req, res) => {
 
   usersByIdentifier.set(norm, user);
   usersById.set(accountId, user);
-  saveUsersToDisk();
+  await persistUser(user);
 
   return res.json({
     ok: true,
@@ -269,6 +350,8 @@ app.post('/api/payment/webhook', (req, res) => {
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
+    dbMode,
+    usersCount: usersById.size,
     rooms: rooms.size,
     onlinePlayers: io.engine.clientsCount,
   });
@@ -680,7 +763,7 @@ io.on('connection', (socket) => {
   socket.on('syncEggData', (eggData) => {
     if (!authUser || !eggData || typeof eggData !== 'object') return;
     authUser.eggData = eggData;
-    saveUsersToDisk();
+    persistUser(authUser);
     // Broadcast synced eggData to any other open browser/tab logged into the same account
     const prof = clientProfiles.get(clientId);
     if (prof) {
@@ -779,7 +862,7 @@ io.on('connection', (socket) => {
     if (authUser) {
       authUser.name = finalName;
       authUser.animal = newEmoji;
-      saveUsersToDisk();
+      persistUser(authUser);
     }
     for (const sid of prof.sockets) {
       const v = onlineVisitors.get(sid);
@@ -1405,6 +1488,8 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`CongTuaOnline server running at http://localhost:${PORT}`);
+initUserStore().then(() => {
+  server.listen(PORT, () => {
+    console.log(`CongTuaOnline server running at http://localhost:${PORT} (dbMode=${dbMode})`);
+  });
 });
