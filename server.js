@@ -309,7 +309,7 @@ app.post('/api/payment/webhook', (req, res) => {
 
   const amount = Number(body.transferAmount || body.amount || 0);
   const rawText = `${body.code || ''} ${body.content || ''} ${body.description || ''}`.toUpperCase();
-  const match = rawText.match(/CT[A-Z0-9]{6}/);
+  const match = rawText.match(/(?:CT|DN)[A-Z0-9]{6}/);
 
   if (!match) {
     return res.status(200).json({ success: true, ignored: 'no_order_code' });
@@ -335,16 +335,20 @@ app.post('/api/payment/webhook', (req, res) => {
     for (const sid of prof.sockets) {
       const s = io.sockets.sockets.get(sid);
       if (s) {
-        s.emit('topupPaid', {
-          orderCode: order.orderCode,
-          xu: order.xu,
-          amount: order.amount,
-        });
+        if (order.isDonate) {
+          s.emit('donatePaid', { orderCode: order.orderCode, amount });
+        } else {
+          s.emit('topupPaid', {
+            orderCode: order.orderCode,
+            xu: order.xu,
+            amount: order.amount,
+          });
+        }
       }
     }
   }
 
-  return res.status(200).json({ success: true, credited: true, orderCode, xu: order.xu });
+  return res.status(200).json({ success: true, credited: true, orderCode, xu: order.xu || 0 });
 });
 
 app.get('/api/health', (_req, res) => {
@@ -811,6 +815,54 @@ io.on('connection', (socket) => {
         orderCode,
         amount: pkg.amount,
         xu: pkg.xu,
+        qrUrl,
+        bankId,
+        bankAccount,
+        bankAccountName,
+      });
+    }
+  });
+
+  socket.on('createDonateOrder', ({ amount } = {}, ack) => {
+    pruneOldTopups();
+    const numAmount = Math.floor(Number(amount || 0));
+    if (!Number.isFinite(numAmount) || numAmount < 2000 || numAmount > 50000000) {
+      if (typeof ack === 'function') {
+        ack({ ok: false, error: 'Vui lòng nhập số tiền từ 2.000đ đến 50.000.000đ.' });
+      }
+      return;
+    }
+
+    const bankId = (process.env.BANK_ID || '').trim();
+    const bankAccount = (process.env.BANK_ACCOUNT || '').trim();
+    const bankAccountName = (process.env.BANK_ACCOUNT_NAME || '').trim();
+    const configured = Boolean(bankId && bankAccount);
+
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let suffix = '';
+    for (let i = 0; i < 6; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+    const orderCode = `DN${suffix}`;
+
+    pendingTopups.set(orderCode, {
+      orderCode,
+      clientId,
+      isDonate: true,
+      amount: numAmount,
+      xu: 0,
+      status: 'pending',
+      createdAt: Date.now(),
+    });
+
+    const qrUrl = configured
+      ? `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(bankAccount)}-compact2.png?amount=${numAmount}&addInfo=${encodeURIComponent(orderCode)}${bankAccountName ? `&accountName=${encodeURIComponent(bankAccountName)}` : ''}`
+      : '';
+
+    if (typeof ack === 'function') {
+      ack({
+        ok: true,
+        configured,
+        orderCode,
+        amount: numAmount,
         qrUrl,
         bankId,
         bankAccount,

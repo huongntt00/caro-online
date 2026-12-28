@@ -529,6 +529,24 @@
         </div>
       </aside>
     </main>
+
+    <!-- Footer: Bonus / Donate & Telegram Support -->
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span class="muted small">♛ CôngTúaOnline</span>
+        <div class="footer-actions">
+          <button type="button" class="footer-link-btn" id="btnFooterDonate">💖 Ủng hộ chúng tôi (Bonus)</button>
+          <a
+            href="https://t.me/huongntt"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="footer-telegram-link"
+          >
+            ✈️ Liên hệ / Báo lỗi / Góp ý: Telegram <strong>@huongntt</strong>
+          </a>
+        </div>
+      </div>
+    </footer>
   </div>
 
   <!-- Toast Notification -->
@@ -593,66 +611,126 @@
     </div>
   </dialog>
 
-  <!-- Top-up / Buy Coins Modal -->
+  <!-- Top-up / Buy Coins & Bonus Donate Modal -->
   <dialog class="modal-dialog" id="topupDialog">
     <div class="modal-header">
-      <h2>🪙 Mua Thêm Xu — CôngTúaOnline</h2>
+      <h2 id="topupModalTitle">🪙 Nạp Xu &amp; Ủng Hộ — CôngTúaOnline</h2>
       <button type="button" class="icon-btn" id="btnCloseTopup" aria-label="Đóng">Đóng</button>
     </div>
     <div class="modal-body">
-      <p class="muted small" style="margin-top:0;">Chọn gói Xu muốn mua:</p>
-      <div class="topup-packages" id="topupPackages">
-        <button type="button" class="topup-pkg active" data-pkg="10k" data-xu="1000" data-price="10.000đ">
-          <span class="pkg-xu mono">🪙 1.000 Xu</span>
-          <span class="pkg-price">10.000đ</span>
-          <span class="pkg-sub muted">Gói cơ bản</span>
-        </button>
-        <button type="button" class="topup-pkg" data-pkg="20k" data-xu="2500" data-price="20.000đ">
-          <span class="pkg-badge">Lời +25%</span>
-          <span class="pkg-xu mono">🪙 2.500 Xu</span>
-          <span class="pkg-price">20.000đ</span>
-          <span class="pkg-sub muted">Tặng thêm 500 Xu</span>
-        </button>
+      <div class="tab-bar" role="tablist" style="margin-bottom: 14px;">
+        <button type="button" class="tab-btn active" id="tabTopupCoins" role="tab" aria-selected="true">🪙 Nạp Xu</button>
+        <button type="button" class="tab-btn" id="tabTopupDonate" role="tab" aria-selected="false">💖 Bonus / Ủng hộ</button>
       </div>
 
-      <div class="topup-transfer-box">
-        <div class="topup-selected-summary">
-          <span>Gói đang chọn: <strong id="topupSummaryText">1.000 Xu — 10.000đ</strong></span>
+      <!-- TAB 1: BUY COINS -->
+      <div id="topupCoinsPane">
+        <p class="muted small" style="margin-top:0;">Chọn gói Xu muốn mua:</p>
+        <div class="topup-packages" id="topupPackages">
+          <button type="button" class="topup-pkg active" data-pkg="10k" data-xu="1000" data-price="10.000đ">
+            <span class="pkg-xu mono">🪙 1.000 Xu</span>
+            <span class="pkg-price">10.000đ</span>
+            <span class="pkg-sub muted">Gói cơ bản</span>
+          </button>
+          <button type="button" class="topup-pkg" data-pkg="20k" data-xu="2500" data-price="20.000đ">
+            <span class="pkg-badge">Lời +25%</span>
+            <span class="pkg-xu mono">🪙 2.500 Xu</span>
+            <span class="pkg-price">20.000đ</span>
+            <span class="pkg-sub muted">Tặng thêm 500 Xu</span>
+          </button>
         </div>
-        <div class="topup-memo-row">
-          <div>
-            <div class="muted small">Mã chuyển khoản riêng của đơn này:</div>
-            <strong class="mono topup-memo-code" id="topupMemoText">Đang tạo mã...</strong>
+
+        <div class="topup-transfer-box">
+          <div class="topup-selected-summary">
+            <span>Gói đang chọn: <strong id="topupSummaryText">1.000 Xu — 10.000đ</strong></span>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" id="btnCopyMemo">Sao chép</button>
-        </div>
-        <div class="topup-qr-slot" id="topupQrSlot">
-          <img src="" alt="Mã QR chuyển khoản VietQR" class="topup-qr-img hidden" id="topupQrImg" />
-          <div class="topup-status-bar hidden" id="topupWaitingBar">
-            <span class="pulse-dot"></span>
-            <span id="topupWaitingText">Đang chờ ngân hàng xác nhận tự động (3–10 giây sau khi chuyển)...</span>
+          <div class="topup-memo-row">
+            <div>
+              <div class="muted small">Mã chuyển khoản riêng của đơn này:</div>
+              <strong class="mono topup-memo-code" id="topupMemoText">Đang tạo mã...</strong>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btnCopyMemo">Sao chép</button>
           </div>
-          <p class="muted small" id="topupQrHint" style="margin:0;">
-            Quét mã QR bằng app ngân hàng — số tiền và mã giao dịch đã được điền sẵn tự động.
-          </p>
+          <div class="topup-qr-slot" id="topupQrSlot">
+            <img src="" alt="Mã QR chuyển khoản VietQR" class="topup-qr-img hidden" id="topupQrImg" />
+            <div class="topup-status-bar hidden" id="topupWaitingBar">
+              <span class="pulse-dot"></span>
+              <span id="topupWaitingText">Đang chờ ngân hàng xác nhận tự động (3–10 giây sau khi chuyển)...</span>
+            </div>
+            <p class="muted small" id="topupQrHint" style="margin:0;">
+              Quét mã QR bằng app ngân hàng — số tiền và mã giao dịch đã được điền sẵn tự động.
+            </p>
+          </div>
         </div>
+
+        <form class="redeem-form" id="redeemForm">
+          <label for="redeemCodeInput" class="field-label">Đã có mã nạp Xu? Nhập tại đây:</label>
+          <div class="inline-controls">
+            <input
+              type="text"
+              id="redeemCodeInput"
+              class="text-input mono uppercase"
+              maxlength="24"
+              placeholder="Nhập mã nạp Xu..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-primary btn-sm">Nhận Xu</button>
+          </div>
+          <p class="form-error hidden" id="redeemFeedback"></p>
+        </form>
       </div>
 
-      <form class="redeem-form" id="redeemForm">
-        <label for="redeemCodeInput" class="field-label">Đã có mã nạp Xu? Nhập tại đây:</label>
-        <div class="inline-controls">
+      <!-- TAB 2: BONUS / DONATE CUSTOM AMOUNT -->
+      <div id="topupDonatePane" class="hidden">
+        <p class="muted small" style="margin-top:0;">
+          Nếu bạn yêu thích <strong>CôngTúaOnline</strong> và có thiện chí bonus ủng hộ chúng tôi duy trì server, hãy nhập số tiền tùy tâm để tạo mã QR chuyển khoản ngay nhé! 💖
+        </p>
+
+        <div class="quick-donate-row" id="quickDonateRow">
+          <button type="button" class="phrase-chip donate-chip" data-amount="10000">10.000đ</button>
+          <button type="button" class="phrase-chip donate-chip" data-amount="20000">20.000đ</button>
+          <button type="button" class="phrase-chip donate-chip" data-amount="50000">50.000đ</button>
+          <button type="button" class="phrase-chip donate-chip" data-amount="100000">100.000đ</button>
+        </div>
+
+        <form id="donateForm" class="inline-controls" style="margin-bottom: 12px;">
           <input
-            type="text"
-            id="redeemCodeInput"
-            class="text-input mono uppercase"
-            maxlength="24"
-            placeholder="Nhập mã nạp Xu..."
-            autocomplete="off"
+            type="number"
+            id="donateAmountInput"
+            class="text-input mono"
+            min="2000"
+            max="50000000"
+            step="1000"
+            value="20000"
+            placeholder="Nhập số tiền (VNĐ)..."
+            required
           />
-          <button type="submit" class="btn btn-primary btn-sm">Nhận Xu</button>
+          <button type="submit" class="btn btn-primary btn-sm">Tạo mã QR</button>
+        </form>
+        <p class="form-error hidden" id="donateError"></p>
+
+        <div class="topup-transfer-box hidden" id="donateQrBox">
+          <div class="topup-memo-row">
+            <div>
+              <div class="muted small">Mã giao dịch ủng hộ (<span id="donateAmountLabel">20.000đ</span>):</div>
+              <strong class="mono topup-memo-code" id="donateMemoText">------</strong>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btnCopyDonateMemo">Sao chép</button>
+          </div>
+          <div class="topup-qr-slot">
+            <img src="" alt="Mã QR ủng hộ VietQR" class="topup-qr-img hidden" id="donateQrImg" />
+            <p class="muted small" id="donateQrHint" style="margin:0;"></p>
+          </div>
         </div>
-        <p class="form-error hidden" id="redeemFeedback"></p>
-      </form>
+      </div>
+
+      <!-- Telegram Support Strip -->
+      <div class="telegram-support-box">
+        <span>✈️ Có lỗi chuyển khoản hoặc góp ý? Liên hệ Telegram:</span>
+        <a href="https://t.me/huongntt" target="_blank" rel="noopener noreferrer" class="telegram-link">
+          <strong>@huongntt</strong>
+        </a>
+      </div>
     </div>
   </dialog>
 
@@ -688,7 +766,7 @@
   <script src="/chessAi.js?v=3"></script>
   <script src="/goAi.js?v=3"></script>
   <script src="/mascot.js?v=5"></script>
-  <script src="/eggGame.js?v=8"></script>
+  <script src="/eggGame.js?v=9"></script>
   <script src="/app.js?v=11"></script>
 </body>
 </html>

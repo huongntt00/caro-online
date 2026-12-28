@@ -450,6 +450,95 @@ body {
   border-top: 1px solid var(--border);
 }
 
+.quick-donate-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.donate-chip {
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.telegram-support-box {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: #bae6fd;
+}
+
+.telegram-link {
+  color: #38bdf8;
+  text-decoration: none;
+}
+
+.telegram-link:hover {
+  text-decoration: underline;
+}
+
+/* Site Footer */
+.site-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  background: rgba(14, 19, 17, 0.86);
+  padding: 12px 20px;
+}
+
+.footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.footer-link-btn {
+  background: rgba(244, 114, 182, 0.14);
+  color: #fbcfe8;
+  border: 1px solid rgba(244, 114, 182, 0.4);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.footer-link-btn:hover {
+  background: rgba(244, 114, 182, 0.24);
+}
+
+.footer-telegram-link {
+  color: #7dd3fc;
+  text-decoration: none;
+  font-size: 0.82rem;
+}
+
+.footer-telegram-link:hover {
+  text-decoration: underline;
+}
+
 .egg-grid {
   display: grid;
   grid-template-columns: 1fr 1.25fr;

@@ -481,8 +481,116 @@
     const topupDialog = document.getElementById('topupDialog');
     const btnOpenTopup = document.getElementById('btnOpenTopup');
     const btnTopbarTopup = document.getElementById('btnTopbarTopup');
+    const btnFooterDonate = document.getElementById('btnFooterDonate');
     const btnCloseTopup = document.getElementById('btnCloseTopup');
+    const tabTopupCoins = document.getElementById('tabTopupCoins');
+    const tabTopupDonate = document.getElementById('tabTopupDonate');
+    const topupCoinsPane = document.getElementById('topupCoinsPane');
+    const topupDonatePane = document.getElementById('topupDonatePane');
+    const donateForm = document.getElementById('donateForm');
+    const donateAmountInput = document.getElementById('donateAmountInput');
+    const donateError = document.getElementById('donateError');
+    const donateQrBox = document.getElementById('donateQrBox');
+    const donateAmountLabel = document.getElementById('donateAmountLabel');
+    const donateMemoText = document.getElementById('donateMemoText');
+    const btnCopyDonateMemo = document.getElementById('btnCopyDonateMemo');
+    const donateQrImg = document.getElementById('donateQrImg');
+    const donateQrHint = document.getElementById('donateQrHint');
+    const quickDonateRow = document.getElementById('quickDonateRow');
     const pkgBtns = Array.from(document.querySelectorAll('.topup-pkg'));
+
+    function setTopupModalTab(tab) {
+      const isCoins = tab === 'coins';
+      if (tabTopupCoins) {
+        tabTopupCoins.classList.toggle('active', isCoins);
+        tabTopupCoins.setAttribute('aria-selected', String(isCoins));
+      }
+      if (tabTopupDonate) {
+        tabTopupDonate.classList.toggle('active', !isCoins);
+        tabTopupDonate.setAttribute('aria-selected', String(!isCoins));
+      }
+      if (topupCoinsPane) topupCoinsPane.classList.toggle('hidden', !isCoins);
+      if (topupDonatePane) topupDonatePane.classList.toggle('hidden', isCoins);
+    }
+
+    function generateDonateQR(amountVal) {
+      if (donateError) donateError.classList.add('hidden');
+      const amt = Math.floor(Number(amountVal || 0));
+      if (!Number.isFinite(amt) || amt < 2000 || amt > 50000000) {
+        if (donateError) {
+          donateError.textContent = 'Vui lòng nhập số tiền từ 2.000đ đến 50.000.000đ.';
+          donateError.classList.remove('hidden');
+        }
+        return;
+      }
+      if (!socketRef || !socketRef.connected) {
+        toastFn('Chưa kết nối được tới máy chủ.');
+        return;
+      }
+      socketRef.emit('createDonateOrder', { amount: amt }, (res) => {
+        if (!res || !res.ok) {
+          if (donateError) {
+            donateError.textContent = res?.error || 'Không tạo được mã QR.';
+            donateError.classList.remove('hidden');
+          }
+          return;
+        }
+        if (donateQrBox) donateQrBox.classList.remove('hidden');
+        if (donateAmountLabel) donateAmountLabel.textContent = `${res.amount.toLocaleString('vi-VN')}đ`;
+        if (donateMemoText) donateMemoText.textContent = res.orderCode;
+        if (res.configured && res.qrUrl && donateQrImg) {
+          donateQrImg.src = res.qrUrl;
+          donateQrImg.classList.remove('hidden');
+          if (donateQrHint) {
+            donateQrHint.textContent = `Ngân hàng ${res.bankId} · STK ${res.bankAccount}${res.bankAccountName ? ` · ${res.bankAccountName}` : ''} — Cảm ơn tấm lòng của bạn! 💖`;
+          }
+        } else {
+          if (donateQrImg) donateQrImg.classList.add('hidden');
+          if (donateQrHint) {
+            donateQrHint.textContent = 'Admin chưa cấu hình tài khoản ngân hàng trên Render Environment.';
+          }
+        }
+      });
+    }
+
+    if (tabTopupCoins) tabTopupCoins.addEventListener('click', () => setTopupModalTab('coins'));
+    if (tabTopupDonate) tabTopupDonate.addEventListener('click', () => setTopupModalTab('donate'));
+    if (btnFooterDonate) {
+      btnFooterDonate.addEventListener('click', () => {
+        setTopupModalTab('donate');
+        if (topupDialog && typeof topupDialog.showModal === 'function') topupDialog.showModal();
+      });
+    }
+    if (quickDonateRow) {
+      quickDonateRow.addEventListener('click', (e) => {
+        const chip = e.target.closest('.donate-chip');
+        if (!chip) return;
+        const amt = Number(chip.dataset.amount);
+        if (donateAmountInput) donateAmountInput.value = String(amt);
+        generateDonateQR(amt);
+      });
+    }
+    if (donateForm) {
+      donateForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        generateDonateQR(donateAmountInput?.value);
+      });
+    }
+    if (btnCopyDonateMemo) {
+      btnCopyDonateMemo.addEventListener('click', () => {
+        if (!donateMemoText) return;
+        navigator.clipboard.writeText(donateMemoText.textContent).then(() => {
+          toastFn('Đã sao chép mã giao dịch ủng hộ!');
+        });
+      });
+    }
+    if (socketRef) {
+      socketRef.on('donatePaid', ({ amount }) => {
+        if (root.CaroAudio) root.CaroAudio.playWin();
+        toastFn(`💖 Cảm ơn bạn đã ủng hộ ${Number(amount).toLocaleString('vi-VN')}đ cho CôngTúaOnline!`);
+        if (topupDialog && topupDialog.open) topupDialog.close();
+      });
+    }
     const topupSummaryText = document.getElementById('topupSummaryText');
     const topupMemoText = document.getElementById('topupMemoText');
     const btnCopyMemo = document.getElementById('btnCopyMemo');
@@ -532,6 +640,7 @@
     }
 
     function openTopup() {
+      setTopupModalTab('coins');
       if (redeemFeedback) redeemFeedback.classList.add('hidden');
       if (topupDialog && typeof topupDialog.showModal === 'function') {
         topupDialog.showModal();
