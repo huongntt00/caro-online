@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
 </head>
 <body>
   <!-- Roaming Background Characters -->
@@ -531,168 +531,242 @@
       </aside>
     </main>
 
-    <!-- VƯƠNG QUỐC VÔ TRI VIEW -->
+    <!-- VƯƠNG QUỐC VÔ TRI VIEW (INTERACTIVE VISUAL KINGDOM WORLD) -->
     <main class="kingdom-view hidden" id="kingdomView" data-sky="day">
-      <!-- Animated Day/Night Palace Banner -->
-      <section class="kd-sky-banner">
-        <div class="kd-sky-celestial" aria-hidden="true">
-          <div class="kd-sun"></div>
-          <div class="kd-moon"></div>
-          <div class="kd-stars"></div>
-          <div class="kd-clouds">
-            <span class="kd-cloud c1"></span>
-            <span class="kd-cloud c2"></span>
-            <span class="kd-cloud c3"></span>
+      <!-- Floating Imperial HUD Top Bar -->
+      <section class="kd-hud-bar">
+        <div class="kd-hud-identity">
+          <span class="kd-rank-pill" id="kdMyRankBadge">🧑‍🌾 Thường Dân</span>
+          <strong class="kd-hud-name" id="kdMyName">Đang tải...</strong>
+          <span class="kd-hud-pop" id="kdPopulationStat">0/30 ghế</span>
+        </div>
+
+        <div class="kd-hud-metrics">
+          <div class="kd-hud-chip" title="Công Trạng"><span>⚔️ CT:</span> <strong class="mono" id="kdMyMerit">0</strong></div>
+          <div class="kd-hud-chip" title="Uy Danh"><span>🔥 UD:</span> <strong class="mono" id="kdMyPrestige">0</strong></div>
+          <div class="kd-hud-chip accent" title="Bổng Lộc hằng ngày"><span>💰</span> <strong class="mono" id="kdMySalary">+10 Xu/ngày</strong></div>
+        </div>
+
+        <div class="kd-hud-sky">
+          <span class="kd-sky-badge-mini">
+            <span id="kingdomSkyLabel">☀️ Ban Ngày</span>
+            <span class="mono" id="kingdomSkyTime">--:--</span>
+          </span>
+          <div class="kd-sky-controls">
+            <button type="button" class="kd-sky-btn active" id="btnSkyAuto">🕒 Thật</button>
+            <button type="button" class="kd-sky-btn" id="btnSkyDay">☀️ Ngày</button>
+            <button type="button" class="kd-sky-btn" id="btnSkyNight">🌙 Đêm</button>
           </div>
-          <div class="kd-lanterns">
+        </div>
+      </section>
+
+      <!-- PANORAMIC INTERACTIVE KINGDOM WORLD MAP -->
+      <section class="kd-world-stage" id="kdWorldStage" aria-label="Bản đồ Vương Quốc Vô Tri">
+        <img
+          src="/assets/kingdom-day.jpg?v=1"
+          alt="Toàn cảnh Vương Quốc Vô Tri"
+          class="kd-world-img"
+          draggable="false"
+        />
+
+        <!-- Day / Dawn / Sunset / Night Atmospheric Layers -->
+        <div class="kd-world-atmosphere" aria-hidden="true">
+          <div class="kd-world-tint"></div>
+          <div class="kd-world-stars"></div>
+          <div class="kd-world-moon"></div>
+          <div class="kd-world-petals">
+            <span class="kd-petal p1">🌸</span>
+            <span class="kd-petal p2">🌸</span>
+            <span class="kd-petal p3">🌸</span>
+            <span class="kd-petal p4">🌸</span>
+            <span class="kd-petal p5">🌸</span>
+          </div>
+          <!-- Warm golden lantern glows over all 6 palace landmarks at night -->
+          <div class="kd-world-glows">
+            <span class="kd-glow g-palace"></span>
+            <span class="kd-glow g-civil"></span>
+            <span class="kd-glow g-military"></span>
+            <span class="kd-glow g-garden"></span>
+            <span class="kd-glow g-pagoda"></span>
+            <span class="kd-glow g-square"></span>
+          </div>
+          <div class="kd-world-lanterns">
             <span class="kd-lantern l1">🏮</span>
             <span class="kd-lantern l2">🏮</span>
             <span class="kd-lantern l3">🏮</span>
             <span class="kd-lantern l4">🏮</span>
           </div>
-          <svg class="kd-palace-svg" viewBox="0 0 1200 180" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0,180 L0,138 L95,138 L115,112 L155,112 L175,138 L250,138 L275,105 L260,96 L335,96 L320,105 L345,138 L445,138 L475,92 L452,80 L530,80 L555,50 L540,42 L660,42 L645,50 L670,80 L748,80 L725,92 L755,138 L855,138 L880,105 L865,96 L940,96 L925,105 L950,138 L1025,138 L1045,112 L1085,112 L1105,138 L1200,138 L1200,180 Z" />
-          </svg>
         </div>
 
-        <div class="kd-sky-content">
-          <div class="kd-sky-toprow">
-            <div class="kd-sky-badge">
-              <span id="kingdomSkyLabel">☀️ Ban Ngày (Thiết Triều)</span>
-              <span class="mono kd-sky-time" id="kingdomSkyTime">--:-- GMT+7</span>
-            </div>
-            <div class="kd-sky-controls">
-              <button type="button" class="kd-sky-btn active" id="btnSkyAuto">🕒 Giờ thật</button>
-              <button type="button" class="kd-sky-btn" id="btnSkyDay">☀️ Ban ngày</button>
-              <button type="button" class="kd-sky-btn" id="btnSkyNight">🌙 Ban đêm</button>
-            </div>
-          </div>
-
-          <h1 class="kd-title">🏯 Vương Quốc Vô Tri</h1>
-          <p class="kd-subtitle">
-            Cung đấu cổ trang trực tuyến — Bắt đầu từ <strong>Thường Dân</strong>, tích lũy Công Trạng &amp; Uy Danh, khiêu chiến Lôi Đài tranh đoạt ngôi <strong>Hoàng Đế, Hoàng Hậu, 5 Hoàng Tử, 3 Công Chúa &amp; 20 Quân Thần</strong>!
-          </p>
-          <div class="kd-pop-pill" id="kdPopulationStat">0/30 ghế đã có chủ</div>
-
-          <div class="kd-decree-banner hidden" id="kdDecreeBanner">
-            <span id="kdDecreeText"></span>
-          </div>
+        <!-- Imperial Decree Banner floating over the sky -->
+        <div class="kd-decree-banner kd-world-decree hidden" id="kdDecreeBanner">
+          <span id="kdDecreeText"></span>
         </div>
+
+        <!-- Live Roaming Citizens Layer -->
+        <div class="kd-world-citizens" id="kdWorldCitizens" aria-hidden="true"></div>
+
+        <!-- 6 Interactive Palace & Landmark Hotspots pinned directly on the painted buildings -->
+        <button type="button" class="kd-hotspot hs-palace" data-loc="royal">
+          <span class="kd-hs-icon">👑</span>
+          <span class="kd-hs-body">
+            <strong class="kd-hs-title">Thái Hòa Điện</strong>
+            <span class="kd-hs-sub" id="hsRoyalSub">Hoàng Tộc • 0/10</span>
+          </span>
+        </button>
+
+        <button type="button" class="kd-hotspot hs-civil" data-loc="civil">
+          <span class="kd-hs-icon">📜</span>
+          <span class="kd-hs-body">
+            <strong class="kd-hs-title">Văn Hoa Điện</strong>
+            <span class="kd-hs-sub" id="hsCivilSub">10 Quan Văn • 0/10</span>
+          </span>
+        </button>
+
+        <button type="button" class="kd-hotspot hs-military" data-loc="military">
+          <span class="kd-hs-icon">⚔️</span>
+          <span class="kd-hs-body">
+            <strong class="kd-hs-title">Võ Anh Điện</strong>
+            <span class="kd-hs-sub" id="hsMilitarySub">10 Quan Võ • 0/10</span>
+          </span>
+        </button>
+
+        <button type="button" class="kd-hotspot hs-garden" data-loc="family">
+          <span class="kd-hs-icon">💍</span>
+          <span class="kd-hs-body">
+            <strong class="kd-hs-title">Hoa Viên Phủ Đệ</strong>
+            <span class="kd-hs-sub">Gia Tộc • Cầu Hôn</span>
+          </span>
+        </button>
+
+        <button type="button" class="kd-hotspot hs-pagoda" data-loc="schemes">
+          <span class="kd-hs-icon">🌙</span>
+          <span class="kd-hs-body">
+            <strong class="kd-hs-title">Tháp Mật Thất</strong>
+            <span class="kd-hs-sub">Mưu Kế • Thánh Chỉ</span>
+          </span>
+        </button>
+
+        <button type="button" class="kd-hotspot hs-square" data-loc="square">
+          <span class="kd-hs-icon">🏛️</span>
+          <span class="kd-hs-body">
+            <strong class="kd-hs-title">Quảng Trường Kinh Thành</strong>
+            <span class="kd-hs-sub">Nhiệm Vụ • Bổng Lộc</span>
+          </span>
+        </button>
+
+        <div class="kd-world-hint">✨ Bấm vào từng cung điện trên bản đồ để thiết triều, khiêu chiến Lôi Đài, cầu hôn hoặc làm nhiệm vụ!</div>
       </section>
 
-      <!-- Personal Royal Profile & Quests -->
-      <section class="kd-profile-card">
-        <div class="kd-profile-left">
-          <div class="kd-rank-pill" id="kdMyRankBadge">🧑‍🌾 Thường Dân</div>
-          <div class="kd-profile-name" id="kdMyName">Đang tải...</div>
-          <div class="kd-family-line muted small" id="kdMyFamilySummary"></div>
-        </div>
-
-        <div class="kd-profile-stats">
-          <div class="kd-stat-box">
-            <span class="kd-stat-label">Công Trạng</span>
-            <strong class="mono" id="kdMyMerit">0</strong>
-          </div>
-          <div class="kd-stat-box">
-            <span class="kd-stat-label">Uy Danh</span>
-            <strong class="mono" id="kdMyPrestige">0</strong>
-          </div>
-          <div class="kd-stat-box">
-            <span class="kd-stat-label">Bổng Lộc</span>
-            <strong class="mono accent-text" id="kdMySalary">+10 Xu/ngày</strong>
-          </div>
-        </div>
-
-        <div class="kd-quests-row">
-          <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestPatrol">🚶 Tuần Tra (+20 CT, +5 UD)</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestTrivia">📖 Thi Khoa Cử (+30 CT, +15 UD)</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestTribute">🎁 Cống Nạp (-50 Xu → +45 CT)</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnKdClaimSalary">💰 Lĩnh Bổng Lộc</button>
-          <button type="button" class="btn btn-primary btn-sm hidden" id="btnKdPromoteSoldier">🛡️ Nhập Ngũ Quân Lính (30 CT / 10 UD)</button>
-        </div>
+      <!-- Quick Action Strip right under the Kingdom World -->
+      <section class="kd-quick-strip">
+        <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestPatrol">🚶 Tuần Tra (+20 CT)</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestTrivia">📖 Thi Khoa Cử (+30 CT)</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestTribute">🎁 Cống Nạp (-50 Xu)</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnKdClaimSalary">💰 Lĩnh Bổng Lộc</button>
+        <button type="button" class="btn btn-primary btn-sm hidden" id="btnKdPromoteSoldier">🛡️ Nhập Ngũ Quân Lính</button>
       </section>
 
-      <!-- Main Kingdom Layout -->
-      <div class="kd-main-grid">
-        <!-- Left: Court Hierarchy, Family, Schemes -->
-        <section class="panel kd-court-panel">
-          <div class="kd-subtabs-bar">
-            <button type="button" class="kd-subtab-btn active" data-kdtab="royal">👑 Hoàng Tộc (10)</button>
-            <button type="button" class="kd-subtab-btn" data-kdtab="civil">📜 10 Quan Văn</button>
-            <button type="button" class="kd-subtab-btn" data-kdtab="military">⚔️ 10 Quan Võ</button>
-            <button type="button" class="kd-subtab-btn" data-kdtab="family">💍 Gia Tộc &amp; Phủ Đệ</button>
-            <button type="button" class="kd-subtab-btn" data-kdtab="schemes">🌙 Mưu Kế &amp; Thánh Chỉ</button>
+      <!-- Live Court Chat & Chronicle Dock -->
+      <div class="kd-dock-grid">
+        <section class="panel kd-chat-panel">
+          <div class="panel-head">
+            <h3>🏯 Sảnh Chat Triều Đình</h3>
+            <span class="muted small">Hiện chức vị thật</span>
           </div>
-
-          <div id="kdSeatsWrap">
-            <div class="kd-duel-bar">
-              <span class="muted small">Môn đấu Lôi Đài khi gửi Chiến Thư tranh chức:</span>
-              <select id="kdDuelGameSelect" class="select-input select-sm" aria-label="Môn đấu Lôi Đài">
-                <option value="caro">Cờ Caro</option>
-                <option value="xiangqi">Cờ Tướng</option>
-                <option value="chess">Cờ Vua</option>
-                <option value="go">Cờ Vây</option>
-              </select>
-            </div>
-            <div class="kd-seats-grid" id="kdSeatsGrid"></div>
-          </div>
-
-          <div id="kdFamilyPane" class="hidden">
-            <p class="muted small" style="margin-top:0;">
-              Kết hôn với Hoàng Tộc hoặc Quân Thần để trở thành <strong>Phu Nhân / Phu Quân</strong> hưởng bổng lộc riêng! Quân Thần &amp; Hoàng Tộc còn có thể nhận thần dân làm <strong>Công Tử / Tiểu Thư</strong> trong phủ đệ.
-            </p>
-            <div class="kd-citizens-list" id="kdOnlineCitizensList"></div>
-          </div>
-
-          <div id="kdSchemesPane" class="hidden">
-            <div class="kd-scheme-card">
-              <h4>🌙 Mưu Kế Triều Đình (Đấu đá ngầm)</h4>
-              <p class="muted small">Chọn một quan đang tại vị để tung tin đồn hạ Uy Danh hoặc dâng Tấu Sớ Luận Tội trước khi khiêu chiến!</p>
-              <div class="inline-controls" style="margin-bottom: 12px;">
-                <select id="kdSchemeTarget" class="select-input" aria-label="Chọn quan mục tiêu"></select>
-              </div>
-              <div class="kd-scheme-actions">
-                <button type="button" class="btn btn-outline btn-sm" id="btnKdSchemeRumor">🗣️ Tung Tin Đồn (60 Xu → -20 UD)</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btnKdSchemeImpeach">📜 Tấu Sớ Luận Tội (100 Xu → -35 CT)</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btnKdSchemeShield">🛡️ Kim Bài Miễn Chiến (150 Xu • 30 phút)</button>
-              </div>
-            </div>
-
-            <div class="kd-scheme-card hidden" id="kdKingDecreeBox" style="margin-top: 14px;">
-              <h4>👑 Ban Thánh Chỉ Hoàng Đế</h4>
-              <p class="muted small">Đặc quyền độc nhất của Hoàng Đế — Thánh Chỉ sẽ ghim trên đầu Vương Quốc và thông báo toàn server!</p>
-              <form id="kdDecreeForm" class="inline-controls">
-                <input type="text" id="kdDecreeInput" class="text-input" maxlength="160" placeholder="Nhập nội dung Thánh Chỉ..." required />
-                <button type="submit" class="btn btn-primary btn-sm">Ban Thánh Chỉ</button>
-              </form>
-            </div>
-          </div>
+          <div class="kd-chat-messages" id="kdChatMessages"></div>
+          <form id="kdChatForm" class="chat-form">
+            <input type="text" id="kdChatInput" class="text-input" maxlength="200" placeholder="Lên tiếng trước bá quan văn võ..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary btn-sm">Gửi</button>
+          </form>
         </section>
 
-        <!-- Right: Court Chat & Chronicle -->
-        <aside class="kd-sidebar">
-          <section class="panel kd-chat-panel">
-            <div class="panel-head">
-              <h3>🏯 Sảnh Chat Triều Đình</h3>
-              <span class="muted small">Hiện chức vị thật</span>
-            </div>
-            <div class="kd-chat-messages" id="kdChatMessages"></div>
-            <form id="kdChatForm" class="chat-form">
-              <input type="text" id="kdChatInput" class="text-input" maxlength="200" placeholder="Lên tiếng trước bá quan văn võ..." autocomplete="off" />
-              <button type="submit" class="btn btn-primary btn-sm">Gửi</button>
-            </form>
-          </section>
-
-          <section class="panel kd-chronicle-panel">
-            <div class="panel-head">
-              <h3>📜 Sử Ký Vương Quốc</h3>
-              <span class="muted small">Biến cố cung đình</span>
-            </div>
-            <div class="kd-chronicle-list" id="kdChronicleList"></div>
-          </section>
-        </aside>
+        <section class="panel kd-chronicle-panel">
+          <div class="panel-head">
+            <h3>📜 Sử Ký Vương Quốc</h3>
+            <span class="muted small">Biến cố cung đình</span>
+          </div>
+          <div class="kd-chronicle-list" id="kdChronicleList"></div>
+        </section>
       </div>
     </main>
+
+    <!-- Kingdom Building / Location Modal (opens when clicking any Palace on the map) -->
+    <dialog class="modal-dialog kd-location-dialog" id="kdLocationDialog">
+      <div class="modal-header kd-loc-header">
+        <h2 id="kdLocModalTitle">👑 Thái Hòa Điện</h2>
+        <button type="button" class="icon-btn" id="btnCloseKdLoc" aria-label="Đóng">Đóng</button>
+      </div>
+      <div class="modal-body kd-loc-body">
+        <div class="kd-subtabs-bar">
+          <button type="button" class="kd-subtab-btn active" data-kdtab="royal">👑 Hoàng Tộc</button>
+          <button type="button" class="kd-subtab-btn" data-kdtab="civil">📜 10 Quan Văn</button>
+          <button type="button" class="kd-subtab-btn" data-kdtab="military">⚔️ 10 Quan Võ</button>
+          <button type="button" class="kd-subtab-btn" data-kdtab="family">💍 Gia Tộc</button>
+          <button type="button" class="kd-subtab-btn" data-kdtab="schemes">🌙 Mưu Kế</button>
+          <button type="button" class="kd-subtab-btn" data-kdtab="square">🏛️ Kinh Thành</button>
+        </div>
+
+        <div id="kdSeatsWrap">
+          <div class="kd-duel-bar">
+            <span class="muted small">Môn đấu Lôi Đài khi gửi Chiến Thư tranh chức:</span>
+            <select id="kdDuelGameSelect" class="select-input select-sm" aria-label="Môn đấu Lôi Đài">
+              <option value="caro">Cờ Caro</option>
+              <option value="xiangqi">Cờ Tướng</option>
+              <option value="chess">Cờ Vua</option>
+              <option value="go">Cờ Vây</option>
+            </select>
+          </div>
+          <div class="kd-seats-grid" id="kdSeatsGrid"></div>
+        </div>
+
+        <div id="kdFamilyPane" class="hidden">
+          <div class="kd-family-line muted small" id="kdMyFamilySummary" style="margin-bottom: 10px;"></div>
+          <p class="muted small" style="margin-top:0;">
+            Kết hôn với Hoàng Tộc hoặc Quân Thần để trở thành <strong>Phu Nhân / Phu Quân</strong> hưởng bổng lộc riêng! Quân Thần &amp; Hoàng Tộc còn có thể nhận thần dân làm <strong>Công Tử / Tiểu Thư</strong> trong phủ đệ.
+          </p>
+          <div class="kd-citizens-list" id="kdOnlineCitizensList"></div>
+        </div>
+
+        <div id="kdSchemesPane" class="hidden">
+          <div class="kd-scheme-card">
+            <h4>🌙 Mưu Kế Triều Đình (Đấu đá ngầm)</h4>
+            <p class="muted small">Chọn một quan đang tại vị để tung tin đồn hạ Uy Danh hoặc dâng Tấu Sớ Luận Tội trước khi khiêu chiến!</p>
+            <div class="inline-controls" style="margin-bottom: 12px;">
+              <select id="kdSchemeTarget" class="select-input" aria-label="Chọn quan mục tiêu"></select>
+            </div>
+            <div class="kd-scheme-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="btnKdSchemeRumor">🗣️ Tung Tin Đồn (60 Xu → -20 UD)</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnKdSchemeImpeach">📜 Tấu Sớ Luận Tội (100 Xu → -35 CT)</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnKdSchemeShield">🛡️ Kim Bài Miễn Chiến (150 Xu • 30 phút)</button>
+            </div>
+          </div>
+
+          <div class="kd-scheme-card hidden" id="kdKingDecreeBox" style="margin-top: 14px;">
+            <h4>👑 Ban Thánh Chỉ Hoàng Đế</h4>
+            <p class="muted small">Đặc quyền độc nhất của Hoàng Đế — Thánh Chỉ sẽ ghim trên bầu trời Vương Quốc và thông báo toàn server!</p>
+            <form id="kdDecreeForm" class="inline-controls">
+              <input type="text" id="kdDecreeInput" class="text-input" maxlength="160" placeholder="Nhập nội dung Thánh Chỉ..." required />
+              <button type="submit" class="btn btn-primary btn-sm">Ban Thánh Chỉ</button>
+            </form>
+          </div>
+        </div>
+
+        <div id="kdSquarePane" class="hidden">
+          <div class="kd-scheme-card">
+            <h4>🏛️ Quảng Trường Kinh Thành — Rèn Luyện &amp; Thăng Tiến</h4>
+            <p class="muted small">Mọi thần dân mới bắt đầu từ <strong>Thường Dân</strong>. Hãy làm nhiệm vụ hoặc thắng các ván Cờ Caro, Cờ Tướng, Cờ Vua, Cờ Vây để tích lũy <strong>Công Trạng &amp; Uy Danh</strong>!</p>
+            <div class="kd-quests-row" style="margin-top: 10px;">
+              <button type="button" class="btn btn-outline btn-sm kd-sq-patrol">🚶 Tuần Tra (+20 CT, +5 UD)</button>
+              <button type="button" class="btn btn-outline btn-sm kd-sq-trivia">📖 Thi Khoa Cử (+30 CT, +15 UD)</button>
+              <button type="button" class="btn btn-outline btn-sm kd-sq-tribute">🎁 Cống Nạp (-50 Xu → +45 CT)</button>
+              <button type="button" class="btn btn-secondary btn-sm kd-sq-salary">💰 Lĩnh Bổng Lộc Hằng Ngày</button>
+              <button type="button" class="btn btn-primary btn-sm kd-sq-soldier">🛡️ Nhập Ngũ Quân Lính (30 CT / 10 UD)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </dialog>
 
     <!-- Footer: Bonus / Donate & Telegram Support -->
     <footer class="site-footer">
@@ -975,7 +1049,7 @@
   <script src="/goAi.js?v=3"></script>
   <script src="/mascot.js?v=5"></script>
   <script src="/eggGame.js?v=9"></script>
-  <script src="/kingdom.js?v=1"></script>
+  <script src="/kingdom.js?v=2"></script>
   <script src="/app.js?v=12"></script>
 </body>
 </html>

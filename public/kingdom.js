@@ -319,30 +319,101 @@
     el.scrollTop = el.scrollHeight;
   }
 
+  const LOC_TITLES = {
+    royal: '👑 Thái Hòa Điện — Hoàng Tộc (10 ghế)',
+    civil: '📜 Văn Hoa Điện — 10 Quan Văn',
+    military: '⚔️ Võ Anh Điện — 10 Quan Võ & Lôi Đài',
+    family: '💍 Hoa Viên Phủ Đệ — Gia Tộc & Cầu Hôn',
+    schemes: '🌙 Tháp Mật Thất — Mưu Kế & Thánh Chỉ',
+    square: '🏛️ Quảng Trường Kinh Thành — Nhiệm Vụ & Bổng Lộc',
+  };
+
+  function openLocation(loc) {
+    activeSubTab = LOC_TITLES[loc] ? loc : 'royal';
+    const titleEl = $('kdLocModalTitle');
+    if (titleEl) titleEl.textContent = LOC_TITLES[activeSubTab];
+    renderActiveTab();
+    const dlg = $('kdLocationDialog');
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+
+  function renderWorldMapOverlays() {
+    if (!kingdomData) return;
+    const seats = kingdomData.seats || {};
+    const royalCount = KD.SEATS.filter((s) => s.group === 'royal' && seats[s.id]).length;
+    const civilCount = KD.SEATS.filter((s) => s.group === 'civil' && seats[s.id]).length;
+    const milCount = KD.SEATS.filter((s) => s.group === 'military' && seats[s.id]).length;
+
+    const hsRoyal = $('hsRoyalSub');
+    if (hsRoyal) {
+      hsRoyal.textContent = seats.king
+        ? `Vua: ${seats.king.name} (${royalCount}/10)`
+        : `Ngai Vàng trống • ${royalCount}/10`;
+    }
+    const hsCivil = $('hsCivilSub');
+    if (hsCivil) hsCivil.textContent = `10 Quan Văn • ${civilCount}/10`;
+    const hsMil = $('hsMilitarySub');
+    if (hsMil) hsMil.textContent = `10 Quan Võ • ${milCount}/10`;
+
+    // Render live roaming citizens right on the Kingdom map!
+    const layer = $('kdWorldCitizens');
+    if (!layer) return;
+    const citizens = (kingdomData.onlineCitizens || []).slice(0, 14);
+    const zones = [
+      { x: 50, y: 34 }, // Palace courtyard
+      { x: 24, y: 45 }, // Civil path
+      { x: 74, y: 46 }, // Military bridge
+      { x: 24, y: 74 }, // Garden bridge
+      { x: 46, y: 80 }, // Town square left
+      { x: 58, y: 79 }, // Town square right
+      { x: 38, y: 60 }, // Plaza stairs
+      { x: 65, y: 63 }, // River bridge
+    ];
+    layer.innerHTML = citizens
+      .map((c, idx) => {
+        let z = zones[idx % zones.length];
+        if (c.tier >= 4) z = { x: 49 + ((idx % 3) - 1) * 6, y: 31 + (idx % 2) * 4 };
+        else if (c.tier === 3) z = { x: idx % 2 === 0 ? 23 : 76, y: 44 + (idx % 3) * 3 };
+        else z = { x: 42 + (idx % 5) * 5, y: 76 + (idx % 3) * 4 };
+        const delay = (idx * 0.7).toFixed(1);
+        return `
+          <div class="kd-map-citizen tier-${c.tier || 0}" style="left:${z.x}%; top:${z.y}%; animation-delay:${delay}s;">
+            <span class="kd-mc-tag">${escapeHtml(c.rankIcon)} ${escapeHtml(c.name)}</span>
+            <span class="kd-mc-avatar">${escapeHtml(c.animal)}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function renderActiveTab() {
     document.querySelectorAll('.kd-subtab-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.kdtab === activeSubTab);
     });
+    const titleEl = $('kdLocModalTitle');
+    if (titleEl && LOC_TITLES[activeSubTab]) titleEl.textContent = LOC_TITLES[activeSubTab];
 
     const seatsWrap = $('kdSeatsWrap');
     const familyPane = $('kdFamilyPane');
     const schemesPane = $('kdSchemesPane');
+    const squarePane = $('kdSquarePane');
+
+    seatsWrap?.classList.add('hidden');
+    familyPane?.classList.add('hidden');
+    schemesPane?.classList.add('hidden');
+    squarePane?.classList.add('hidden');
 
     if (activeSubTab === 'royal' || activeSubTab === 'civil' || activeSubTab === 'military') {
       seatsWrap?.classList.remove('hidden');
-      familyPane?.classList.add('hidden');
-      schemesPane?.classList.add('hidden');
       renderSeatsGroup(activeSubTab);
     } else if (activeSubTab === 'family') {
-      seatsWrap?.classList.add('hidden');
       familyPane?.classList.remove('hidden');
-      schemesPane?.classList.add('hidden');
       renderFamilyPane();
     } else if (activeSubTab === 'schemes') {
-      seatsWrap?.classList.add('hidden');
-      familyPane?.classList.add('hidden');
       schemesPane?.classList.remove('hidden');
       renderSchemesPane();
+    } else if (activeSubTab === 'square') {
+      squarePane?.classList.remove('hidden');
     }
   }
 
@@ -350,6 +421,7 @@
     applySkyTheme();
     if (!kingdomData) return;
     renderProfile();
+    renderWorldMapOverlays();
     renderActiveTab();
     renderChronicle();
     renderChat();
@@ -395,6 +467,28 @@
       timeOverride = 'night';
       applySkyTheme();
     });
+
+    // Palace Building Hotspots on the World Map
+    document.querySelectorAll('.kd-hotspot').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openLocation(btn.dataset.loc || 'royal');
+      });
+    });
+
+    $('btnCloseKdLoc')?.addEventListener('click', () => $('kdLocationDialog')?.close());
+    $('kdLocationDialog')?.addEventListener('click', (e) => {
+      if (e.target === $('kdLocationDialog')) $('kdLocationDialog').close();
+    });
+
+    // Town Square modal quick buttons delegate to main quest actions
+    document.querySelector('.kd-sq-patrol')?.addEventListener('click', () => $('btnKdQuestPatrol')?.click());
+    document.querySelector('.kd-sq-trivia')?.addEventListener('click', () => {
+      $('kdLocationDialog')?.close();
+      openTriviaModal();
+    });
+    document.querySelector('.kd-sq-tribute')?.addEventListener('click', () => $('btnKdQuestTribute')?.click());
+    document.querySelector('.kd-sq-salary')?.addEventListener('click', () => $('btnKdClaimSalary')?.click());
+    document.querySelector('.kd-sq-soldier')?.addEventListener('click', () => $('btnKdPromoteSoldier')?.click());
 
     // Subtabs
     document.querySelectorAll('.kd-subtab-btn').forEach((btn) => {

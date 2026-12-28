@@ -3672,3 +3672,461 @@ body {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+
+/* ===== INTERACTIVE PAINTED KINGDOM WORLD MAP ===== */
+.kd-hud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(24, 18, 12, 0.92), rgba(16, 22, 20, 0.92));
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.kd-hud-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.kd-hud-name {
+  font-size: 0.94rem;
+}
+
+.kd-hud-pop {
+  font-size: 0.76rem;
+  color: var(--muted);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.kd-hud-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kd-hud-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kd-hud-chip.accent {
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+}
+
+.kd-hud-sky {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kd-sky-badge-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #fde68a;
+  font-weight: 600;
+}
+
+/* PANORAMIC WORLD STAGE */
+.kd-world-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  background: #0b1224;
+  user-select: none;
+}
+
+.kd-world-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: filter 0.9s ease, transform 0.9s ease;
+}
+
+.kingdom-view[data-sky="day"] .kd-world-img {
+  filter: brightness(1.03) saturate(1.08);
+}
+
+.kingdom-view[data-sky="dawn"] .kd-world-img {
+  filter: brightness(0.92) saturate(1.15) sepia(0.18) hue-rotate(-14deg);
+}
+
+.kingdom-view[data-sky="sunset"] .kd-world-img {
+  filter: brightness(0.84) saturate(1.25) sepia(0.3) hue-rotate(-24deg);
+}
+
+.kingdom-view[data-sky="night"] .kd-world-img {
+  filter: brightness(0.38) contrast(1.22) saturate(0.85) hue-rotate(195deg);
+}
+
+.kd-world-atmosphere {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.kd-world-tint {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.9s ease, background 0.9s ease;
+}
+
+.kingdom-view[data-sky="day"] .kd-world-tint {
+  background: radial-gradient(circle at 82% 10%, rgba(254, 249, 195, 0.28), transparent 45%);
+}
+
+.kingdom-view[data-sky="dawn"] .kd-world-tint {
+  background: linear-gradient(180deg, rgba(244, 114, 182, 0.25), rgba(251, 191, 36, 0.18) 55%, transparent);
+}
+
+.kingdom-view[data-sky="sunset"] .kd-world-tint {
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.34), rgba(245, 158, 11, 0.22) 55%, rgba(15, 23, 42, 0.28));
+}
+
+.kingdom-view[data-sky="night"] .kd-world-tint {
+  background: linear-gradient(180deg, rgba(6, 10, 32, 0.72) 0%, rgba(15, 23, 58, 0.32) 38%, rgba(8, 12, 28, 0.45) 100%);
+}
+
+/* Stars & Full Moon at Night */
+.kd-world-stars {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 36%;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  background-image:
+    radial-gradient(2px 2px at 8% 22%, #fff, transparent),
+    radial-gradient(2px 2px at 19% 12%, #fef08a, transparent),
+    radial-gradient(1.5px 1.5px at 32% 28%, #fff, transparent),
+    radial-gradient(2px 2px at 45% 15%, #e0f2fe, transparent),
+    radial-gradient(1.5px 1.5px at 61% 20%, #fff, transparent),
+    radial-gradient(2px 2px at 74% 12%, #fde68a, transparent),
+    radial-gradient(2px 2px at 88% 26%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 94% 15%, #fef08a, transparent);
+}
+
+.kingdom-view[data-sky="night"] .kd-world-stars {
+  opacity: 1;
+}
+
+.kd-world-moon {
+  position: absolute;
+  top: 4.5%;
+  right: 11%;
+  width: clamp(38px, 5vw, 66px);
+  height: clamp(38px, 5vw, 66px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fffbeb 0%, #fde68a 58%, #f59e0b 100%);
+  box-shadow: 0 0 36px rgba(253, 224, 71, 0.9), 0 0 70px rgba(251, 191, 36, 0.45);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.9s ease, transform 0.9s ease;
+}
+
+.kingdom-view[data-sky="night"] .kd-world-moon {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Daytime drifting cherry blossom petals */
+.kd-world-petals {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.kingdom-view[data-sky="day"] .kd-world-petals,
+.kingdom-view[data-sky="dawn"] .kd-world-petals {
+  opacity: 0.9;
+}
+
+.kd-petal {
+  position: absolute;
+  font-size: 0.9rem;
+  animation: kdPetalFall 11s linear infinite;
+}
+.kd-petal.p1 { left: 12%; top: -8%; animation-delay: 0s; }
+.kd-petal.p2 { left: 32%; top: -8%; animation-delay: 2.3s; }
+.kd-petal.p3 { left: 56%; top: -8%; animation-delay: 4.6s; }
+.kd-petal.p4 { left: 75%; top: -8%; animation-delay: 6.8s; }
+.kd-petal.p5 { left: 89%; top: -8%; animation-delay: 9s; }
+
+@keyframes kdPetalFall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.95; }
+  88% { opacity: 0.85; }
+  100% { transform: translate(48px, 520px) rotate(320deg); opacity: 0; }
+}
+
+/* Warm golden lantern glows illuminating the 6 palace buildings at Night / Sunset */
+.kd-world-glows {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.kingdom-view[data-sky="night"] .kd-world-glows {
+  opacity: 1;
+}
+.kingdom-view[data-sky="sunset"] .kd-world-glows {
+  opacity: 0.48;
+}
+
+.kd-glow {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.72) 0%, rgba(245, 158, 11, 0.34) 45%, rgba(239, 68, 68, 0) 75%);
+  transform: translate(-50%, -50%);
+  mix-blend-mode: screen;
+  animation: kdGlowPulse 3.6s ease-in-out infinite;
+}
+.kd-glow.g-palace { left: 54%; top: 24%; width: 28%; height: 26%; }
+.kd-glow.g-civil { left: 17%; top: 34%; width: 19%; height: 19%; animation-delay: 0.5s; }
+.kd-glow.g-military { left: 80%; top: 35%; width: 21%; height: 21%; animation-delay: 1.1s; }
+.kd-glow.g-garden { left: 13%; top: 67%; width: 17%; height: 17%; animation-delay: 1.6s; }
+.kd-glow.g-pagoda { left: 89%; top: 65%; width: 18%; height: 24%; animation-delay: 2.1s; }
+.kd-glow.g-square { left: 52%; top: 74%; width: 30%; height: 26%; animation-delay: 0.8s; }
+
+@keyframes kdGlowPulse {
+  0%, 100% { opacity: 0.78; transform: translate(-50%, -50%) scale(0.96); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+}
+
+.kd-world-lanterns {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.kingdom-view[data-sky="night"] .kd-world-lanterns {
+  opacity: 1;
+}
+.kingdom-view[data-sky="sunset"] .kd-world-lanterns {
+  opacity: 0.6;
+}
+.kd-world-lanterns .kd-lantern {
+  font-size: clamp(1rem, 2vw, 1.65rem);
+}
+.kd-world-lanterns .l1 { top: 14%; left: 42%; }
+.kd-world-lanterns .l2 { top: 14%; left: 65%; }
+.kd-world-lanterns .l3 { top: 55%; left: 37%; }
+.kd-world-lanterns .l4 { top: 55%; left: 64%; }
+
+.kd-world-decree {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: 90%;
+  margin: 0;
+  text-align: center;
+}
+
+/* LIVE ROAMING CITIZENS ON THE KINGDOM MAP */
+.kd-world-citizens {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.kd-map-citizen {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  animation: kdCitizenStroll 6s ease-in-out infinite;
+}
+
+.kd-mc-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #fef3c7;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.kd-map-citizen.tier-5 .kd-mc-tag {
+  background: linear-gradient(135deg, #b45309, #f59e0b);
+  color: #fff;
+  border-color: #fef08a;
+}
+
+.kd-mc-avatar {
+  font-size: 1.3rem;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6));
+}
+
+@keyframes kdCitizenStroll {
+  0%, 100% { transform: translate(-50%, -50%) translate(0px, 0px); }
+  25% { transform: translate(-50%, -50%) translate(10px, -4px); }
+  50% { transform: translate(-50%, -50%) translate(-6px, 5px); }
+  75% { transform: translate(-50%, -50%) translate(-12px, -3px); }
+}
+
+/* 6 CLICKABLE IMPERIAL PALACE HOTSPOTS */
+.kd-hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(253, 224, 71, 0.85);
+  background: linear-gradient(135deg, rgba(69, 26, 3, 0.9), rgba(28, 16, 10, 0.92));
+  color: #fffbeb;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(251, 191, 36, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  text-align: left;
+  font: inherit;
+}
+
+.kd-hotspot:hover {
+  transform: translate(-50%, -54%) scale(1.06);
+  border-color: #fef08a;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65), 0 0 22px rgba(251, 191, 36, 0.7);
+}
+
+.kd-hs-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.kd-hs-body {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.kd-hs-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.kd-hs-sub {
+  font-size: 0.7rem;
+  color: #f8fafc;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+/* Exact coordinates matching the 6 buildings on kingdom-day.jpg */
+.kd-hotspot.hs-palace { left: 53%; top: 22%; }
+.kd-hotspot.hs-civil { left: 18%; top: 31%; }
+.kd-hotspot.hs-military { left: 81%; top: 33%; }
+.kd-hotspot.hs-garden { left: 15%; top: 66%; }
+.kd-hotspot.hs-pagoda { left: 87%; top: 64%; }
+.kd-hotspot.hs-square { left: 51%; top: 73%; }
+
+.kd-world-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #fef3c7;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  pointer-events: none;
+}
+
+/* Quick Strip & Dock Grid below the Kingdom World */
+.kd-quick-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.kd-dock-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Imperial Pavilion Modal */
+.kd-location-dialog {
+  width: min(860px, 95vw);
+  max-height: 88vh;
+  border: 1.5px solid rgba(251, 191, 36, 0.5);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+}
+
+.kd-loc-body {
+  max-height: calc(88vh - 70px);
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .kd-dock-grid {
+    grid-template-columns: 1fr;
+  }
+  .kd-hotspot {
+    padding: 4px 8px;
+    gap: 5px;
+  }
+  .kd-hs-icon {
+    font-size: 1rem;
+  }
+  .kd-hs-title {
+    font-size: 0.72rem;
+  }
+  .kd-hs-sub {
+    display: none;
+  }
+  .kd-world-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .kd-world-stage {
+    aspect-ratio: 4 / 3;
+  }
+  .kd-hud-bar {
+    padding: 8px 10px;
+  }
+}
