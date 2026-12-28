@@ -47,6 +47,8 @@
       X: { name: 'Người chơi X', score: 0 },
       O: { name: 'Người chơi O', score: 0 },
     },
+    myPlayerName: 'Kỳ thủ',
+    myAnimal: '🐾',
     rematchVotes: [],
     pendingUndo: null,
     quickMatching: false,
@@ -99,7 +101,8 @@
     localRuleGroup: document.getElementById('localRuleGroup'),
     localGoSizeGroup: document.getElementById('localGoSizeGroup'),
 
-    playerNameInput: document.getElementById('playerNameInput'),
+    userAnimalIcon: document.getElementById('userAnimalIcon'),
+    userDisplayName: document.getElementById('userDisplayName'),
     quickRuleSelect: document.getElementById('quickRuleSelect'),
     quickGoSizeSelect: document.getElementById('quickGoSizeSelect'),
     btnQuickMatch: document.getElementById('btnQuickMatch'),
@@ -216,11 +219,11 @@
   }
 
   function getPlayerName() {
-    return els.playerNameInput.value.trim() || 'Kỳ thủ';
+    return state.myPlayerName || 'Kỳ thủ';
   }
 
   function loadSavedName() {
-    els.playerNameInput.value = 'Đang lấy biệt danh...';
+    if (els.userDisplayName) els.userDisplayName.textContent = 'Đang lấy tên...';
   }
 
   // ===== LOBBY GAME SWITCHER =====
@@ -1749,7 +1752,10 @@
     });
     socket.on('visitorAssigned', (v) => {
       if (v && v.name) {
-        els.playerNameInput.value = v.name;
+        state.myPlayerName = v.name;
+        state.myAnimal = v.animal || '🐾';
+        if (els.userDisplayName) els.userDisplayName.textContent = v.name;
+        if (els.userAnimalIcon) els.userAnimalIcon.textContent = state.myAnimal;
       }
     });
     socket.on('visitorsUpdate', (list) => {
@@ -1799,16 +1805,7 @@
     });
   });
 
-  let nameUpdateTimer = null;
-  els.playerNameInput.addEventListener('input', () => {
-    const val = els.playerNameInput.value.trim();
-    clearTimeout(nameUpdateTimer);
-    nameUpdateTimer = setTimeout(() => {
-      if (socket && socket.connected && val) {
-        socket.emit('updateVisitorName', { name: val });
-      }
-    }, 350);
-  });
+  // Name is server-assigned and read-only in top-right badge
 
   els.brandHome.addEventListener('click', () => {
     if (state.mode) switchToLobby();

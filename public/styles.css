@@ -375,6 +375,26 @@ body {
   transform: scale(0.98);
 }
 
+.user-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(34, 197, 139, 0.14);
+  border: 1px solid rgba(34, 197, 139, 0.45);
+  color: #a7f3d0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.user-badge-animal {
+  font-size: 1rem;
+  line-height: 1;
+}
+
 /* Buttons & Inputs */
 .btn {
   display: inline-flex;
@@ -516,6 +536,10 @@ body {
   margin-bottom: 24px;
   padding-bottom: 22px;
   border-bottom: 1px solid var(--border);
+}
+
+.lobby-hero-single {
+  grid-template-columns: 1fr;
 }
 
 .lobby-hero h1 {

@@ -49,27 +49,19 @@
         <button type="button" class="icon-btn" id="btnSound" aria-pressed="false" title="Bật/tắt âm thanh">
           <span id="soundLabel">Âm thanh: Bật</span>
         </button>
+        <div class="user-badge-pill" id="userIdentityPill" title="Biệt danh ngẫu nhiên của bạn (cố định trong phiên)">
+          <span class="user-badge-animal" id="userAnimalIcon" aria-hidden="true">🐾</span>
+          <span class="user-badge-name" id="userDisplayName">Đang lấy tên...</span>
+        </div>
       </div>
     </header>
 
     <!-- LOBBY VIEW -->
     <main class="lobby-view" id="lobbyView">
-      <section class="lobby-hero">
+      <section class="lobby-hero lobby-hero-single">
         <div class="lobby-hero-copy">
           <h1 id="lobbyHeadline">Đấu Cờ Caro 15×15 trực tuyến với bạn bè hoặc thử sức cùng AI</h1>
           <p class="hero-sub" id="lobbySubhead">Tạo phòng gửi link trong 1 giây, ghép trận ngẫu nhiên, hỗ trợ luật chặn 2 đầu chuẩn Việt Nam.</p>
-        </div>
-
-        <div class="player-identity-box">
-          <label for="playerNameInput" class="field-label">Tên hiển thị của bạn</label>
-          <input
-            type="text"
-            id="playerNameInput"
-            class="text-input"
-            maxlength="20"
-            placeholder="Nhập tên kỳ thủ..."
-            autocomplete="nickname"
-          />
         </div>
       </section>
 
@@ -469,6 +461,6 @@
   <script src="/chessAi.js"></script>
   <script src="/goAi.js"></script>
   <script src="/mascot.js?v=4"></script>
-  <script src="/app.js?v=4"></script>
+  <script src="/app.js?v=5"></script>
 </body>
 </html>

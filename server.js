@@ -351,22 +351,14 @@ io.on('connection', (socket) => {
   broadcastStats();
   broadcastPublicRooms();
 
-  socket.on('updateVisitorName', ({ name } = {}) => {
-    const cleaned = sanitizeName(name, '');
-    if (!cleaned) return;
-    const v = onlineVisitors.get(socket.id);
-    if (!v) return;
-    v.name = cleaned;
-    broadcastVisitors();
-  });
-
   socket.on('createRoom', (payload = {}, ack) => {
     leaveCurrentRoom(socket);
     removeFromQueue(socket.id);
 
     const gameType = VALID_GAMES.has(payload.gameType) ? payload.gameType : 'caro';
     const [first, second] = sideKeysFor(gameType);
-    const name = sanitizeName(payload.name, 'Người chơi 1');
+    const assigned = onlineVisitors.get(socket.id);
+    const name = assigned ? assigned.name : sanitizeName(payload.name, 'Người chơi 1');
     const rule =
       gameType === 'caro'
         ? payload.rule === 'freestyle'
@@ -446,7 +438,8 @@ io.on('connection', (socket) => {
     leaveCurrentRoom(socket);
     removeFromQueue(socket.id);
 
-    const name = sanitizeName(payload.name, 'Người chơi 2');
+    const assigned = onlineVisitors.get(socket.id);
+    const name = assigned ? assigned.name : sanitizeName(payload.name, 'Người chơi 2');
     const symbol = !room.players[first] ? first : second;
     room.players[symbol] = { id: socket.id, name, score: 0 };
 
@@ -476,7 +469,8 @@ io.on('connection', (socket) => {
     removeFromQueue(socket.id);
 
     const gameType = VALID_GAMES.has(payload.gameType) ? payload.gameType : 'caro';
-    const name = sanitizeName(payload.name, 'Kỳ thủ');
+    const assigned = onlineVisitors.get(socket.id);
+    const name = assigned ? assigned.name : sanitizeName(payload.name, 'Kỳ thủ');
     const rule =
       gameType === 'caro'
         ? payload.rule === 'freestyle'
