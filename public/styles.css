@@ -765,6 +765,14 @@ body {
   line-height: 1;
 }
 
+.user-badge-coins {
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(34, 197, 139, 0.35);
+  color: #fde047;
+  font-size: 0.8rem;
+}
+
 /* Buttons & Inputs */
 .btn {
   display: inline-flex;

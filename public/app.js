@@ -1173,6 +1173,18 @@
     if (state.mode === 'ai' && state.status === 'playing' && state.turn !== state.mySymbol) triggerAIMove();
   }
 
+  function settleMatchCoins(winner) {
+    if (!window.EggGame || !winner || winner === 'DRAW') return;
+    if (state.mode !== 'online' && state.mode !== 'ai') return;
+    if (winner === state.mySymbol) {
+      window.EggGame.rewardGameWin(50);
+      showToast('Chiến thắng! Nhận thưởng +50 Xu!');
+    } else {
+      window.EggGame.penalizeGameLoss(50);
+      showToast('Thua cuộc! Bị trừ 50 Xu.');
+    }
+  }
+
   function applyOfflineCaroMove(row, col, symbol) {
     state.board[row][col] = symbol;
     state.moves.push({ row, col, player: symbol });
@@ -1187,6 +1199,7 @@
       state.players[symbol].score += 1;
       if (state.mode === 'ai' && symbol !== state.mySymbol) SFX.playLose();
       else SFX.playWin();
+      settleMatchCoins(symbol);
       renderBoard();
       renderHUD();
       return;
@@ -1265,6 +1278,7 @@
       state.players[color].score += 1;
       if (state.mode === 'ai' && color !== state.mySymbol) SFX.playLose();
       else SFX.playWin();
+      settleMatchCoins(color);
       renderBoard();
       renderHUD();
       return;
@@ -1350,6 +1364,7 @@
         state.players[color].score += 1;
         if (state.mode === 'ai' && color !== state.mySymbol) SFX.playLose();
         else SFX.playWin();
+        settleMatchCoins(color);
       } else {
         state.winner = 'DRAW';
         state.winReason = 'draw_stalemate';
@@ -1452,6 +1467,7 @@
       state.players[score.winner].score += 1;
       if (state.mode === 'ai' && score.winner !== state.mySymbol) SFX.playLose();
       else SFX.playWin();
+      settleMatchCoins(score.winner);
       renderBoard();
       renderHUD();
       return;
@@ -1708,15 +1724,9 @@
         }
       }
       if (prevStatus !== 'finished' && state.status === 'finished') {
-        if (state.winner === state.mySymbol) {
-          SFX.playWin();
-          if (window.EggGame) {
-            window.EggGame.rewardGameWin(50);
-            showToast('Thắng ván cờ! Nhận thưởng +50 Xu Ấp Trứng!');
-          }
-        } else if (state.winner && state.winner !== 'DRAW') {
-          SFX.playLose();
-        }
+        if (state.winner === state.mySymbol) SFX.playWin();
+        else if (state.winner && state.winner !== 'DRAW') SFX.playLose();
+        settleMatchCoins(state.winner);
       }
     }
 
@@ -2054,6 +2064,7 @@
       state.winReason = 'surrender';
       state.players[winner].score += 1;
       SFX.playLose();
+      settleMatchCoins(winner);
       renderBoard();
       renderHUD();
     }

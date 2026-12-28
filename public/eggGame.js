@@ -75,7 +75,7 @@
   };
 
   let save = {
-    coins: 100,
+    coins: 1000,
     tapLevel: 1,
     luckLevel: 1,
     totalHatched: 0,
@@ -182,7 +182,9 @@
     const egg = getEggById(save.selectedEggId);
     const pct = Math.min(100, Math.round((save.currentProgress / egg.taps) * 100));
 
-    dom.coinsEl.textContent = Math.floor(save.coins).toLocaleString('vi-VN');
+    const coinText = Math.floor(save.coins).toLocaleString('vi-VN');
+    dom.coinsEl.textContent = coinText;
+    if (dom.topbarCoinsEl) dom.topbarCoinsEl.textContent = coinText;
     dom.cpsEl.textContent = `+${getCoinsPerDay()} Xu/ngày`;
     dom.hatchedCountEl.textContent = String(save.totalHatched);
 
@@ -351,10 +353,18 @@
     renderAll();
   }
 
-  function rewardGameWin(amount = 50) {
-    save.coins += amount;
+  function adjustCoins(delta) {
+    save.coins = Math.max(0, save.coins + delta);
     persistSave();
     renderAll();
+  }
+
+  function rewardGameWin(amount = 50) {
+    adjustCoins(amount);
+  }
+
+  function penalizeGameLoss(amount = 50) {
+    adjustCoins(-amount);
   }
 
   function init({ socket, showToast }) {
@@ -364,6 +374,7 @@
 
     dom = {
       coinsEl: document.getElementById('eggCoins'),
+      topbarCoinsEl: document.getElementById('topbarCoins'),
       cpsEl: document.getElementById('eggCps'),
       hatchedCountEl: document.getElementById('eggHatchedCount'),
       eggBtn: document.getElementById('btnTapEgg'),
@@ -416,7 +427,9 @@
       if (cpd > 0) {
         applyAccruedDailyCoins();
         persistSave();
-        if (dom.coinsEl) dom.coinsEl.textContent = Math.floor(save.coins).toLocaleString('vi-VN');
+        const cText = Math.floor(save.coins).toLocaleString('vi-VN');
+        if (dom.coinsEl) dom.coinsEl.textContent = cText;
+        if (dom.topbarCoinsEl) dom.topbarCoinsEl.textContent = cText;
         if (dom.btnUpgradeTap) dom.btnUpgradeTap.disabled = save.coins < getTapUpgradeCost();
         if (dom.btnUpgradeLuck) dom.btnUpgradeLuck.disabled = save.coins < getLuckUpgradeCost();
       }
@@ -437,7 +450,9 @@
 
   root.EggGame = {
     init,
+    adjustCoins,
     rewardGameWin,
+    penalizeGameLoss,
     renderAll,
   };
 })(window);
