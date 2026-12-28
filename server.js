@@ -10,6 +10,8 @@ const {
   isBoardFull,
 } = require('./shared/gameLogic');
 const XQ = require('./shared/xiangqiLogic');
+const CH = require('./shared/chessLogic');
+const GO = require('./shared/goLogic');
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -29,17 +31,27 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// In-memory room store & quick-match queue
+const VALID_GAMES = new Set(['caro', 'xiangqi', 'chess', 'go']);
 const rooms = new Map();
 let quickMatchQueue = [];
 
 function sideKeysFor(gameType) {
-  return gameType === 'xiangqi' ? ['r', 'b'] : ['X', 'O'];
+  if (gameType === 'xiangqi') return ['r', 'b'];
+  if (gameType === 'chess') return ['w', 'b'];
+  if (gameType === 'go') return ['b', 'w'];
+  return ['X', 'O'];
 }
 
 function otherSide(gameType, symbol) {
   const [first, second] = sideKeysFor(gameType);
   return symbol === first ? second : first;
+}
+
+function sideDisplayName(gameType, symbol) {
+  if (gameType === 'xiangqi') return symbol === 'r' ? 'Đỏ' : 'Đen';
+  if (gameType === 'chess') return symbol === 'w' ? 'Trắng' : 'Đen';
+  if (gameType === 'go') return symbol === 'b' ? 'Đen' : 'Trắng';
+  return symbol;
 }
 
 function generateRoomCode() {
@@ -73,9 +85,7 @@ function clearRoomTimer(room) {
 }
 
 function initGameBoardState(room) {
-  const [first] = sideKeysFor(room.gameType);
-  room.board =
-    room.gameType === 'xiangqi' ? XQ.createInitialBoard() : createBoard(BOARD_SIZE);
+  const [first, second] = sideKeysFor(room.gameType);
   room.moves = [];
   room.turn = first;
   room.winner = null;
@@ -83,8 +93,27 @@ function initGameBoardState(room) {
   room.winReason = null;
   room.pendingUndo = null;
   room.rematchVotes.clear();
-  room.captured = { r: [], b: [] };
+  room.captured = { [first]: [], [second]: [] };
   room.inCheck = null;
+  room.chessMeta = null;
+  room.goCaptures = { b: 0, w: 0 };
+  room.goPrevHash = null;
+  room.goPassCount = 0;
+  room.goScore = null;
+
+  if (room.gameType === 'xiangqi') {
+    room.board = XQ.createInitialBoard();
+  } else if (room.gameType === 'chess') {
+    const init = CH.createInitialState();
+    room.board = init.board;
+    room.chessMeta = { castling: init.castling, enPassant: init.enPassant };
+  } else if (room.gameType === 'go') {
+    const sz = room.boardSize === 13 ? 13 : 9;
+    room.boardSize = sz;
+    room.board = GO.createBoard(sz);
+  } else {
+    room.board = createBoard(BOARD_SIZE);
+  }
 }
 
 function serializeRoom(room) {
@@ -94,9 +123,10 @@ function serializeRoom(room) {
     code: room.code,
     gameType: room.gameType,
     rule: room.rule,
+    boardSize: room.boardSize || null,
     turnLimit: room.turnLimit,
     isPublic: room.isPublic,
-    status: room.status, // 'waiting' | 'playing' | 'finished'
+    status: room.status,
     turn: room.turn,
     timeLeft: room.timeLeft,
     board: room.board,
@@ -106,6 +136,11 @@ function serializeRoom(room) {
     winReason: room.winReason,
     captured: room.captured,
     inCheck: room.inCheck,
+    chessMeta: room.chessMeta,
+    goCaptures: room.goCaptures,
+    goPrevHash: room.goPrevHash,
+    goPassCount: room.goPassCount,
+    goScore: room.goScore,
     players: {
       [first]: serializePlayer(room.players[first]),
       [second]: serializePlayer(room.players[second]),
@@ -125,13 +160,14 @@ function broadcastPublicRooms() {
         gameType: room.gameType,
         hostName: room.players[first].name,
         rule: room.rule,
+        boardSize: room.boardSize || null,
         turnLimit: room.turnLimit,
         createdAt: room.createdAt,
       });
     }
   }
   list.sort((a, b) => b.createdAt - a.createdAt);
-  io.emit('publicRooms', list.slice(0, 16));
+  io.emit('publicRooms', list.slice(0, 20));
 }
 
 function broadcastStats() {
@@ -253,12 +289,18 @@ io.on('connection', (socket) => {
     leaveCurrentRoom(socket);
     removeFromQueue(socket.id);
 
-    const gameType = payload.gameType === 'xiangqi' ? 'xiangqi' : 'caro';
+    const gameType = VALID_GAMES.has(payload.gameType) ? payload.gameType : 'caro';
     const [first, second] = sideKeysFor(gameType);
     const name = sanitizeName(payload.name, 'Người chơi 1');
-    const rule = gameType === 'xiangqi' ? 'standard' : payload.rule === 'freestyle' ? 'freestyle' : 'block2';
+    const rule =
+      gameType === 'caro'
+        ? payload.rule === 'freestyle'
+          ? 'freestyle'
+          : 'block2'
+        : 'standard';
+    const boardSize = gameType === 'go' ? (Number(payload.boardSize) === 13 ? 13 : 9) : null;
     const allowedLimits = [0, 15, 30, 60, 120, 300];
-    const defaultLimit = gameType === 'xiangqi' ? 60 : 30;
+    const defaultLimit = gameType === 'caro' ? 30 : 60;
     const turnLimit = allowedLimits.includes(Number(payload.turnLimit))
       ? Number(payload.turnLimit)
       : defaultLimit;
@@ -269,6 +311,7 @@ io.on('connection', (socket) => {
       code,
       gameType,
       rule,
+      boardSize,
       turnLimit,
       isPublic,
       status: 'waiting',
@@ -279,8 +322,13 @@ io.on('connection', (socket) => {
       winner: null,
       winLine: [],
       winReason: null,
-      captured: { r: [], b: [] },
+      captured: {},
       inCheck: null,
+      chessMeta: null,
+      goCaptures: { b: 0, w: 0 },
+      goPrevHash: null,
+      goPassCount: 0,
+      goScore: null,
       players: {
         [first]: { id: socket.id, name, score: 0 },
         [second]: null,
@@ -352,14 +400,21 @@ io.on('connection', (socket) => {
     leaveCurrentRoom(socket);
     removeFromQueue(socket.id);
 
-    const gameType = payload.gameType === 'xiangqi' ? 'xiangqi' : 'caro';
+    const gameType = VALID_GAMES.has(payload.gameType) ? payload.gameType : 'caro';
     const name = sanitizeName(payload.name, 'Kỳ thủ');
-    const rule = gameType === 'xiangqi' ? 'standard' : payload.rule === 'freestyle' ? 'freestyle' : 'block2';
+    const rule =
+      gameType === 'caro'
+        ? payload.rule === 'freestyle'
+          ? 'freestyle'
+          : 'block2'
+        : 'standard';
+    const boardSize = gameType === 'go' ? (Number(payload.boardSize) === 13 ? 13 : 9) : null;
 
     const matchIndex = quickMatchQueue.findIndex(
       (entry) =>
         entry.gameType === gameType &&
         entry.rule === rule &&
+        entry.boardSize === boardSize &&
         io.sockets.sockets.has(entry.socketId)
     );
 
@@ -368,12 +423,13 @@ io.on('connection', (socket) => {
       const oppSocket = io.sockets.sockets.get(opponent.socketId);
       if (oppSocket) {
         const [first, second] = sideKeysFor(gameType);
-        const turnLimit = gameType === 'xiangqi' ? 60 : 30;
+        const turnLimit = gameType === 'caro' ? 30 : 60;
         const code = generateRoomCode();
         const room = {
           code,
           gameType,
           rule,
+          boardSize,
           turnLimit,
           isPublic: false,
           status: 'playing',
@@ -384,8 +440,13 @@ io.on('connection', (socket) => {
           winner: null,
           winLine: [],
           winReason: null,
-          captured: { r: [], b: [] },
+          captured: {},
           inCheck: null,
+          chessMeta: null,
+          goCaptures: { b: 0, w: 0 },
+          goPrevHash: null,
+          goPassCount: 0,
+          goScore: null,
           players: {
             [first]: { id: oppSocket.id, name: opponent.name, score: 0 },
             [second]: { id: socket.id, name, score: 0 },
@@ -409,10 +470,8 @@ io.on('connection', (socket) => {
         const state = serializeRoom(room);
         oppSocket.emit('quickMatchFound', { code, symbol: first, gameType, room: state });
         socket.emit('quickMatchFound', { code, symbol: second, gameType, room: state });
-        const label1 = gameType === 'xiangqi' ? 'Đỏ' : 'X';
-        const label2 = gameType === 'xiangqi' ? 'Đen' : 'O';
         io.to(code).emit('systemMessage', {
-          text: `Đã ghép trận: ${opponent.name} (${label1}) vs ${name} (${label2}).`,
+          text: `Đã ghép trận: ${opponent.name} (${sideDisplayName(gameType, first)}) vs ${name} (${sideDisplayName(gameType, second)}).`,
           ts: Date.now(),
         });
         startTurnTimer(room);
@@ -423,7 +482,7 @@ io.on('connection', (socket) => {
       }
     }
 
-    quickMatchQueue.push({ socketId: socket.id, name, gameType, rule, ts: Date.now() });
+    quickMatchQueue.push({ socketId: socket.id, name, gameType, rule, boardSize, ts: Date.now() });
     if (typeof ack === 'function') ack({ ok: true, matched: false });
   });
 
@@ -455,7 +514,6 @@ io.on('connection', (socket) => {
         finishGame(room, symbol, winCheck.line, 'five');
         return;
       }
-
       if (isBoardFull(room.board)) {
         finishGame(room, 'DRAW', [], 'draw');
         return;
@@ -467,48 +525,186 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // Xiangqi move
-    const { fromRow, fromCol, toRow, toCol } = payload;
-    if (
-      !Number.isInteger(fromRow) ||
-      !Number.isInteger(fromCol) ||
-      !Number.isInteger(toRow) ||
-      !Number.isInteger(toCol)
-    ) {
+    if (room.gameType === 'xiangqi') {
+      const { fromRow, fromCol, toRow, toCol } = payload;
+      if (
+        !Number.isInteger(fromRow) ||
+        !Number.isInteger(fromCol) ||
+        !Number.isInteger(toRow) ||
+        !Number.isInteger(toCol)
+      ) {
+        return;
+      }
+      if (!XQ.isValidMove(room.board, fromRow, fromCol, toRow, toCol, symbol)) return;
+
+      const piece = room.board[fromRow][fromCol];
+      const captured = room.board[toRow][toCol];
+      room.board[toRow][toCol] = piece;
+      room.board[fromRow][fromCol] = null;
+      if (captured) room.captured[symbol].push(captured);
+
+      room.moves.push({
+        fromRow,
+        fromCol,
+        toRow,
+        toCol,
+        piece,
+        captured,
+        player: symbol,
+        notation: XQ.formatMoveNotation(piece, fromRow, fromCol, toRow, toCol, captured),
+      });
+      room.pendingUndo = null;
+
+      const nextColor = otherSide('xiangqi', symbol);
+      const oppInCheck = XQ.isInCheck(room.board, nextColor);
+      room.inCheck = oppInCheck ? nextColor : null;
+
+      if (!XQ.hasAnyLegalMove(room.board, nextColor)) {
+        finishGame(room, symbol, [], oppInCheck ? 'checkmate' : 'stalemate');
+        return;
+      }
+
+      room.turn = nextColor;
+      io.to(code).emit('roomState', serializeRoom(room));
+      startTurnTimer(room);
       return;
     }
-    if (!XQ.isValidMove(room.board, fromRow, fromCol, toRow, toCol, symbol)) return;
 
-    const piece = room.board[fromRow][fromCol];
-    const captured = room.board[toRow][toCol];
-    room.board[toRow][toCol] = piece;
-    room.board[fromRow][fromCol] = null;
-    if (captured) {
-      room.captured[symbol].push(captured);
+    if (room.gameType === 'chess') {
+      const { fromRow, fromCol, toRow, toCol } = payload;
+      if (
+        !Number.isInteger(fromRow) ||
+        !Number.isInteger(fromCol) ||
+        !Number.isInteger(toRow) ||
+        !Number.isInteger(toCol)
+      ) {
+        return;
+      }
+      const st = { board: room.board, ...room.chessMeta };
+      if (!CH.isValidMove(st, fromRow, fromCol, toRow, toCol, symbol)) return;
+
+      const prevSnapshot = CH.cloneState(st);
+      const res = CH.applyMoveToState(st, fromRow, fromCol, toRow, toCol);
+      room.board = res.nextState.board;
+      room.chessMeta = {
+        castling: res.nextState.castling,
+        enPassant: res.nextState.enPassant,
+      };
+      if (res.captured) room.captured[symbol].push(res.captured);
+
+      room.moves.push({
+        fromRow,
+        fromCol,
+        toRow,
+        toCol,
+        piece: res.piece,
+        captured: res.captured,
+        player: symbol,
+        prevSnapshot,
+        notation: CH.formatNotation(
+          res.piece,
+          fromRow,
+          fromCol,
+          toRow,
+          toCol,
+          res.captured,
+          res.isCastle,
+          res.promoted
+        ),
+      });
+      room.pendingUndo = null;
+
+      const nextColor = otherSide('chess', symbol);
+      const nextSt = { board: room.board, ...room.chessMeta };
+      const oppInCheck = CH.isInCheck(room.board, nextColor);
+      room.inCheck = oppInCheck ? nextColor : null;
+
+      if (!CH.hasAnyLegalMove(nextSt, nextColor)) {
+        if (oppInCheck) finishGame(room, symbol, [], 'checkmate');
+        else finishGame(room, 'DRAW', [], 'draw_stalemate');
+        return;
+      }
+      if (CH.isInsufficientMaterial(room.board)) {
+        finishGame(room, 'DRAW', [], 'draw_material');
+        return;
+      }
+
+      room.turn = nextColor;
+      io.to(code).emit('roomState', serializeRoom(room));
+      startTurnTimer(room);
+      return;
     }
 
+    if (room.gameType === 'go') {
+      const { row, col } = payload;
+      if (!Number.isInteger(row) || !Number.isInteger(col)) return;
+      const curHash = GO.boardHash(room.board);
+      const res = GO.tryPlayMove(room.board, row, col, symbol, room.goPrevHash);
+      if (!res.ok) return;
+
+      const prevBoard = GO.cloneBoard(room.board);
+      const prevGoPrevHash = room.goPrevHash;
+      const prevPassCount = room.goPassCount;
+
+      room.board = res.board;
+      room.goPrevHash = curHash;
+      room.goPassCount = 0;
+      room.goCaptures[symbol] += res.capturedStones.length;
+      room.moves.push({
+        row,
+        col,
+        player: symbol,
+        capturedCount: res.capturedStones.length,
+        prevBoard,
+        prevGoPrevHash,
+        prevPassCount,
+        notation: GO.toCoordLabel(row, col, room.boardSize),
+      });
+      room.pendingUndo = null;
+
+      room.turn = otherSide('go', symbol);
+      io.to(code).emit('roomState', serializeRoom(room));
+      startTurnTimer(room);
+    }
+  });
+
+  socket.on('passTurn', () => {
+    const code = socket.data.roomCode;
+    const symbol = socket.data.symbol;
+    if (!code || !symbol) return;
+    const room = rooms.get(code);
+    if (!room || room.gameType !== 'go' || room.status !== 'playing') return;
+    if (room.turn !== symbol) return;
+
+    const prevBoard = GO.cloneBoard(room.board);
+    const prevGoPrevHash = room.goPrevHash;
+    const prevPassCount = room.goPassCount;
+
+    room.goPassCount += 1;
+    room.goPrevHash = null;
     room.moves.push({
-      fromRow,
-      fromCol,
-      toRow,
-      toCol,
-      piece,
-      captured,
+      pass: true,
       player: symbol,
-      notation: XQ.formatMoveNotation(piece, fromRow, fromCol, toRow, toCol, captured),
+      capturedCount: 0,
+      prevBoard,
+      prevGoPrevHash,
+      prevPassCount,
+      notation: 'Bỏ lượt',
     });
     room.pendingUndo = null;
 
-    const nextColor = otherSide('xiangqi', symbol);
-    const oppInCheck = XQ.isInCheck(room.board, nextColor);
-    room.inCheck = oppInCheck ? nextColor : null;
-
-    if (!XQ.hasAnyLegalMove(room.board, nextColor)) {
-      finishGame(room, symbol, [], oppInCheck ? 'checkmate' : 'stalemate');
+    if (room.goPassCount >= 2) {
+      const score = GO.computeAreaScore(room.board);
+      room.goScore = score;
+      finishGame(room, score.winner, [], 'go_score');
       return;
     }
 
-    room.turn = nextColor;
+    room.turn = otherSide('go', symbol);
+    io.to(code).emit('systemMessage', {
+      text: `${room.players[symbol]?.name || sideDisplayName('go', symbol)} đã bỏ lượt (Pass).`,
+      ts: Date.now(),
+    });
     io.to(code).emit('roomState', serializeRoom(room));
     startTurnTimer(room);
   });
@@ -543,13 +739,24 @@ io.on('connection', (socket) => {
       const popped = room.moves.pop();
       if (room.gameType === 'caro') {
         room.board[popped.row][popped.col] = null;
-      } else {
+      } else if (room.gameType === 'xiangqi') {
         room.board[popped.fromRow][popped.fromCol] = popped.piece;
         room.board[popped.toRow][popped.toCol] = popped.captured || null;
-        if (popped.captured) {
-          room.captured[popped.player].pop();
-        }
+        if (popped.captured) room.captured[popped.player].pop();
         room.inCheck = XQ.isInCheck(room.board, popped.player) ? popped.player : null;
+      } else if (room.gameType === 'chess') {
+        room.board = popped.prevSnapshot.board;
+        room.chessMeta = {
+          castling: popped.prevSnapshot.castling,
+          enPassant: popped.prevSnapshot.enPassant,
+        };
+        if (popped.captured) room.captured[popped.player].pop();
+        room.inCheck = CH.isInCheck(room.board, popped.player) ? popped.player : null;
+      } else if (room.gameType === 'go') {
+        room.board = popped.prevBoard;
+        room.goPrevHash = popped.prevGoPrevHash;
+        room.goPassCount = popped.prevPassCount;
+        room.goCaptures[popped.player] -= popped.capturedCount || 0;
       }
       room.turn = popped.player;
       io.to(code).emit('systemMessage', {
@@ -610,9 +817,8 @@ io.on('connection', (socket) => {
       initGameBoardState(room);
       room.status = 'playing';
 
-      const firstLabel = room.gameType === 'xiangqi' ? 'Đỏ' : 'X';
       io.to(code).emit('systemMessage', {
-        text: `Ván mới bắt đầu! ${room.players[first].name} đi trước (${firstLabel}).`,
+        text: `Ván mới bắt đầu! ${room.players[first].name} đi trước (${sideDisplayName(room.gameType, first)}).`,
         ts: Date.now(),
       });
       io.to(code).emit('roomState', serializeRoom(room));
@@ -653,5 +859,5 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Caro & Co Tuong Online server running at http://localhost:${PORT}`);
+  console.log(`CongTuaOnline server running at http://localhost:${PORT}`);
 });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cờ Caro &amp; Cờ Tướng Online — Đấu Trực Tuyến &amp; AI</title>
+  <title>CôngTúaOnline — Cờ Caro, Cờ Tướng, Cờ Vua &amp; Cờ Vây</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
@@ -15,15 +15,15 @@
     <header class="topbar">
       <div class="topbar-left">
         <div class="brand" id="brandHome" role="button" tabindex="0" aria-label="Về sảnh chính">
-          <span class="brand-mark" aria-hidden="true">
-            <span class="mark-x">X</span><span class="mark-o">O</span>
-          </span>
-          <span class="brand-title">Cờ Bàn Online</span>
+          <span class="brand-mark brand-crown" aria-hidden="true">♛</span>
+          <span class="brand-title">CôngTúaOnline</span>
         </div>
 
         <nav class="game-switcher" aria-label="Chọn trò chơi">
           <button type="button" class="switcher-btn active" id="switchCaro" data-game="caro">Cờ Caro</button>
           <button type="button" class="switcher-btn" id="switchXiangqi" data-game="xiangqi">Cờ Tướng</button>
+          <button type="button" class="switcher-btn" id="switchChess" data-game="chess">Cờ Vua</button>
+          <button type="button" class="switcher-btn" id="switchGo" data-game="go">Cờ Vây</button>
         </nav>
       </div>
 
@@ -78,6 +78,10 @@
                   <option value="block2">Luật chặn 2 đầu (VN)</option>
                   <option value="freestyle">Luật tự do (5 quân thắng)</option>
                 </select>
+                <select id="quickGoSizeSelect" class="select-input hidden" aria-label="Kích thước bàn Cờ Vây">
+                  <option value="9">Bàn 9×9 (Nhanh)</option>
+                  <option value="13">Bàn 13×13 (Vừa)</option>
+                </select>
                 <button type="button" class="btn btn-primary" id="btnQuickMatch">Tìm trận</button>
               </div>
               <div class="searching-bar hidden" id="quickMatchStatus">
@@ -89,7 +93,7 @@
 
             <div class="action-card">
               <h3>Vào phòng bằng mã</h3>
-              <p class="muted">Nhập mã 6 ký tự từ bạn bè để vào bàn ngay (hỗ trợ cả Caro &amp; Cờ Tướng).</p>
+              <p class="muted">Nhập mã 6 ký tự từ bạn bè để vào thẳng bàn (hỗ trợ cả 4 bộ môn cờ).</p>
               <form id="joinRoomForm" class="inline-controls">
                 <input
                   type="text"
@@ -114,6 +118,13 @@
                 <select id="createRuleSelect" class="select-input">
                   <option value="block2">Chặn 2 đầu (Caro VN)</option>
                   <option value="freestyle">Tự do (5 quân liên tiếp)</option>
+                </select>
+              </div>
+              <div class="field-group hidden" id="createGoSizeGroup">
+                <label for="createGoSizeSelect" class="field-label">Kích thước bàn cờ</label>
+                <select id="createGoSizeSelect" class="select-input">
+                  <option value="9">9×9 (Nhanh, gọn)</option>
+                  <option value="13">13×13 (Tiêu chuẩn vừa)</option>
                 </select>
               </div>
               <div class="field-group">
@@ -160,7 +171,7 @@
                 <select id="aiDifficultySelect" class="select-input">
                   <option value="easy">Dễ — Thoải mái</option>
                   <option value="medium" selected>Trung bình — Chiến thuật</option>
-                  <option value="hard">Khó — Tính sâu (Minimax)</option>
+                  <option value="hard">Khó — Tính sâu</option>
                 </select>
               </div>
               <div class="field-group" id="aiRuleGroup">
@@ -168,6 +179,13 @@
                 <select id="aiRuleSelect" class="select-input">
                   <option value="block2">Chặn 2 đầu (Caro VN)</option>
                   <option value="freestyle">Tự do (5 quân thắng)</option>
+                </select>
+              </div>
+              <div class="field-group hidden" id="aiGoSizeGroup">
+                <label for="aiGoSizeSelect" class="field-label">Kích thước bàn Cờ Vây</label>
+                <select id="aiGoSizeSelect" class="select-input">
+                  <option value="9">9×9 (Nhanh)</option>
+                  <option value="13">13×13 (Vừa)</option>
                 </select>
               </div>
               <div class="field-group">
@@ -194,6 +212,13 @@
                   <option value="freestyle">Tự do (5 quân thắng)</option>
                 </select>
               </div>
+              <div class="field-group hidden" id="localGoSizeGroup">
+                <label for="localGoSizeSelect" class="field-label">Kích thước bàn Cờ Vây</label>
+                <select id="localGoSizeSelect" class="select-input">
+                  <option value="9">9×9 (Nhanh)</option>
+                  <option value="13">13×13 (Vừa)</option>
+                </select>
+              </div>
               <button type="button" class="btn btn-outline full-width" id="btnStartLocal">Chơi 2 người tại chỗ</button>
             </div>
           </section>
@@ -217,7 +242,7 @@
 
           <div class="turn-center">
             <div class="turn-status" id="turnStatusText">Đang chờ...</div>
-            <div class="check-badge hidden" id="checkBadge">CHIẾU TƯỚNG!</div>
+            <div class="check-badge hidden" id="checkBadge">CHIẾU!</div>
             <div class="timer-pill mono hidden" id="turnTimerPill">30s</div>
           </div>
 
@@ -252,7 +277,7 @@
           </div>
         </div>
 
-        <!-- 15x15 CARO BOARD -->
+        <!-- 1. CARO BOARD (15x15) -->
         <div class="board-stage" id="caroStage">
           <div class="board-frame">
             <div class="coord-top" id="coordTop" aria-hidden="true"></div>
@@ -263,7 +288,7 @@
           </div>
         </div>
 
-        <!-- 9x10 XIANGQI (CỜ TƯỚNG) BOARD -->
+        <!-- 2. XIANGQI BOARD (9x10) -->
         <div class="board-stage hidden" id="xiangqiStage">
           <div class="xq-wrapper">
             <div class="xq-board-frame">
@@ -282,6 +307,44 @@
                 <span class="captured-label black">Đen đã ăn:</span>
                 <div class="captured-pieces" id="capturedByBlack"></div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. CHESS BOARD (8x8) -->
+        <div class="board-stage hidden" id="chessStage">
+          <div class="chess-wrapper">
+            <div class="chess-board-frame">
+              <div class="chess-board-inner" id="chessBoardInner">
+                <div class="chess-grid" id="chessGrid" role="grid" aria-label="Bàn cờ Vua 8 nhân 8"></div>
+              </div>
+            </div>
+            <div class="xq-captured-bar">
+              <div class="captured-row">
+                <span class="captured-label white">Trắng ăn:</span>
+                <div class="captured-pieces" id="chessCapturedByWhite"></div>
+              </div>
+              <div class="captured-row">
+                <span class="captured-label black">Đen ăn:</span>
+                <div class="captured-pieces" id="chessCapturedByBlack"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. GO BOARD (9x9 / 13x13) -->
+        <div class="board-stage hidden" id="goStage">
+          <div class="go-wrapper">
+            <div class="go-board-frame">
+              <div class="go-board-inner" id="goBoardInner">
+                <svg class="go-svg-grid" id="goSvgGrid" viewBox="0 0 900 900" aria-hidden="true"></svg>
+                <div class="go-grid" id="goGrid" role="grid" aria-label="Bàn cờ Vây"></div>
+              </div>
+            </div>
+            <div class="go-status-bar">
+              <span>Quân Đen ăn: <strong class="mono" id="goCapBlack">0</strong></span>
+              <span class="muted">Komi Trắng: +6.5</span>
+              <span>Quân Trắng ăn: <strong class="mono" id="goCapWhite">0</strong></span>
             </div>
           </div>
         </div>
@@ -307,6 +370,9 @@
 
         <!-- Game Controls -->
         <div class="side-card">
+          <button type="button" class="btn btn-primary full-width hidden" id="btnGoPass" style="margin-bottom: 8px;">
+            Bỏ lượt (Pass) — 2 lần liên tiếp sẽ tính điểm
+          </button>
           <div class="controls-grid">
             <button type="button" class="btn btn-outline" id="btnUndo">Đi lại</button>
             <button type="button" class="btn btn-outline" id="btnSurrender">Đầu hàng</button>
@@ -361,26 +427,34 @@
   <!-- Rules Modal (Native HTML Dialog) -->
   <dialog class="modal-dialog" id="rulesDialog">
     <div class="modal-header">
-      <h2>Luật chơi Cờ Caro &amp; Cờ Tướng</h2>
+      <h2>Luật chơi — CôngTúaOnline</h2>
       <button type="button" class="icon-btn" id="btnCloseRules" aria-label="Đóng">Đóng</button>
     </div>
     <div class="modal-body">
       <h3 class="modal-section-title">1. Cờ Caro (15×15)</h3>
-      <p><strong>Luật chặn 2 đầu (Việt Nam):</strong> Tạo đủ 5 quân liên tiếp (ngang, dọc, chéo) sẽ thắng, <em>trừ khi</em> cả 2 đầu hàng 5 đều bị quân đối phương chặn kín.</p>
-      <p><strong>Luật tự do:</strong> Đủ 5 quân liên tiếp trở lên là thắng ngay.</p>
+      <p>Đạt đủ 5 quân liên tiếp để thắng. Hỗ trợ <strong>Luật chặn 2 đầu (Việt Nam)</strong> và <strong>Luật tự do</strong>.</p>
 
-      <h3 class="modal-section-title">2. Cờ Tướng (Xiangqi 9×10)</h3>
-      <p><strong>Bên Đỏ (帥) đi trước, Bên Đen (將) đi sau.</strong> Đầy đủ luật chuẩn: cản chân Mã, cản mắt Tượng, Pháo ăn quân phải có 1 quân ngòi, Tốt qua sông đi ngang, và <strong>luật lộ mặt Tướng</strong> (hai Tướng không được đối mặt trực tiếp trên cùng cột).</p>
-      <p><strong>Chiến thắng:</strong> Chiếu bí Tướng đối phương hoặc khiến đối phương không còn nước đi hợp lệ.</p>
+      <h3 class="modal-section-title">2. Cờ Tướng (9×10)</h3>
+      <p><strong>Đỏ (帥) đi trước, Đen (將) đi sau.</strong> Đủ luật chuẩn: cản chân Mã, cản mắt Tượng, Pháo ăn qua 1 ngòi, lộ mặt Tướng, chiếu bí.</p>
+
+      <h3 class="modal-section-title">3. Cờ Vua (8×8)</h3>
+      <p><strong>Trắng (♔) đi trước, Đen (♚) đi sau.</strong> Hỗ trợ đầy đủ Nhập thành (O-O / O-O-O), bắt Tốt qua đường (En Passant), phong Hậu tự động, Chiếu hết và Hòa Pat.</p>
+
+      <h3 class="modal-section-title">4. Cờ Vây (9×9 &amp; 13×13)</h3>
+      <p><strong>Đen đi trước, Trắng đi sau (+6.5 điểm Komi).</strong> Bao vây hết khí để ăn quân đối phương; áp dụng luật cấm tự sát và luật Ko (cướp cờ). Khi cả 2 bên bấm <strong>Bỏ lượt (Pass)</strong> liên tiếp, hệ thống tự động tính điểm lãnh thổ + quân trên bàn để phân thắng bại.</p>
     </div>
   </dialog>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/gameLogic.js"></script>
   <script src="/shared/xiangqiLogic.js"></script>
+  <script src="/shared/chessLogic.js"></script>
+  <script src="/shared/goLogic.js"></script>
   <script src="/audio.js"></script>
   <script src="/ai.js"></script>
   <script src="/xiangqiAi.js"></script>
+  <script src="/chessAi.js"></script>
+  <script src="/goAi.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

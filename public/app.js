@@ -1,20 +1,26 @@
 (function () {
   const { BOARD_SIZE, createBoard, toCoordLabel, checkWin, isBoardFull } = window.CaroLogic;
   const XQ = window.XiangqiLogic;
+  const CH = window.ChessLogic;
+  const GO = window.GoLogic;
+
   const CaroAI = window.CaroAI;
   const XiangqiAI = window.XiangqiAI;
+  const ChessAI = window.ChessAI;
+  const GoAI = window.GoAI;
   const SFX = window.CaroAudio;
 
   const HOSHI_KEYS = new Set(['3,3', '3,11', '7,7', '11,3', '11,11']);
   const socket = typeof io === 'function' ? io({ autoConnect: true }) : null;
 
   const state = {
-    lobbyGame: 'caro', // 'caro' | 'xiangqi'
-    gameType: 'caro', // active arena gameType
+    lobbyGame: 'caro', // 'caro' | 'xiangqi' | 'chess' | 'go'
+    gameType: 'caro',
     mode: null, // 'online' | 'ai' | 'local'
     mySymbol: 'X',
     roomCode: null,
     rule: 'block2',
+    boardSize: 9, // for Go (9 or 13)
     aiDifficulty: 'medium',
     aiThinking: false,
     turnLimit: 0,
@@ -26,12 +32,17 @@
     winner: null,
     winLine: [],
     winReason: null,
-    captured: { r: [], b: [] },
+    captured: { X: [], O: [] },
     inCheck: null,
-    xqSelected: null, // [r, c]
-    xqLegalTargets: [], // [[r, c], ...]
-    xqAiPicked: null, // [r, c] highlighted briefly before AI slides
-    xqAnimating: false,
+    chessMeta: null,
+    goCaptures: { b: 0, w: 0 },
+    goPrevHash: null,
+    goPassCount: 0,
+    goScore: null,
+    selected: null, // [r, c] for Xiangqi / Chess
+    legalTargets: [], // [[r, c], ...]
+    aiPicked: null, // [r, c] brief highlight before AI slides
+    animating: false,
     players: {
       X: { name: 'Người chơi X', score: 0 },
       O: { name: 'Người chơi O', score: 0 },
@@ -42,19 +53,29 @@
   };
 
   function sideKeys(gt = state.gameType) {
-    return gt === 'xiangqi' ? ['r', 'b'] : ['X', 'O'];
+    if (gt === 'xiangqi') return ['r', 'b'];
+    if (gt === 'chess') return ['w', 'b'];
+    if (gt === 'go') return ['b', 'w'];
+    return ['X', 'O'];
   }
 
   function sideLabel(sym, gt = state.gameType) {
     if (gt === 'xiangqi') return sym === 'r' ? 'Đỏ' : 'Đen';
+    if (gt === 'chess') return sym === 'w' ? 'Trắng' : 'Đen';
+    if (gt === 'go') return sym === 'b' ? 'Đen' : 'Trắng';
     return sym;
   }
 
-  // DOM references
+  function gameDisplayName(gt) {
+    if (gt === 'xiangqi') return 'Cờ Tướng';
+    if (gt === 'chess') return 'Cờ Vua';
+    if (gt === 'go') return 'Cờ Vây';
+    return 'Cờ Caro';
+  }
+
   const els = {
     brandHome: document.getElementById('brandHome'),
-    switchCaro: document.getElementById('switchCaro'),
-    switchXiangqi: document.getElementById('switchXiangqi'),
+    switchBtns: Array.from(document.querySelectorAll('.switcher-btn')),
     connectionDot: document.getElementById('connectionDot'),
     connectionText: document.getElementById('connectionText'),
     onlineCountPill: document.getElementById('onlineCountPill'),
@@ -72,11 +93,15 @@
     quickMatchDesc: document.getElementById('quickMatchDesc'),
     createRoomTitle: document.getElementById('createRoomTitle'),
     createRuleGroup: document.getElementById('createRuleGroup'),
+    createGoSizeGroup: document.getElementById('createGoSizeGroup'),
     aiRuleGroup: document.getElementById('aiRuleGroup'),
+    aiGoSizeGroup: document.getElementById('aiGoSizeGroup'),
     localRuleGroup: document.getElementById('localRuleGroup'),
+    localGoSizeGroup: document.getElementById('localGoSizeGroup'),
 
     playerNameInput: document.getElementById('playerNameInput'),
     quickRuleSelect: document.getElementById('quickRuleSelect'),
+    quickGoSizeSelect: document.getElementById('quickGoSizeSelect'),
     btnQuickMatch: document.getElementById('btnQuickMatch'),
     quickMatchStatus: document.getElementById('quickMatchStatus'),
     btnCancelQuick: document.getElementById('btnCancelQuick'),
@@ -86,6 +111,7 @@
     joinError: document.getElementById('joinError'),
 
     createRuleSelect: document.getElementById('createRuleSelect'),
+    createGoSizeSelect: document.getElementById('createGoSizeSelect'),
     createTimerSelect: document.getElementById('createTimerSelect'),
     createPublicCheck: document.getElementById('createPublicCheck'),
     btnCreateRoom: document.getElementById('btnCreateRoom'),
@@ -95,10 +121,12 @@
 
     aiDifficultySelect: document.getElementById('aiDifficultySelect'),
     aiRuleSelect: document.getElementById('aiRuleSelect'),
+    aiGoSizeSelect: document.getElementById('aiGoSizeSelect'),
     aiSideSelect: document.getElementById('aiSideSelect'),
     btnStartAI: document.getElementById('btnStartAI'),
 
     localRuleSelect: document.getElementById('localRuleSelect'),
+    localGoSizeSelect: document.getElementById('localGoSizeSelect'),
     btnStartLocal: document.getElementById('btnStartLocal'),
 
     cardPlayer1: document.getElementById('cardPlayer1'),
@@ -138,6 +166,19 @@
     capturedByRed: document.getElementById('capturedByRed'),
     capturedByBlack: document.getElementById('capturedByBlack'),
 
+    chessStage: document.getElementById('chessStage'),
+    chessBoardInner: document.getElementById('chessBoardInner'),
+    chessGrid: document.getElementById('chessGrid'),
+    chessCapturedByWhite: document.getElementById('chessCapturedByWhite'),
+    chessCapturedByBlack: document.getElementById('chessCapturedByBlack'),
+
+    goStage: document.getElementById('goStage'),
+    goBoardInner: document.getElementById('goBoardInner'),
+    goSvgGrid: document.getElementById('goSvgGrid'),
+    goGrid: document.getElementById('goGrid'),
+    goCapBlack: document.getElementById('goCapBlack'),
+    goCapWhite: document.getElementById('goCapWhite'),
+
     modeBadgeLabel: document.getElementById('modeBadgeLabel'),
     arenaRuleTag: document.getElementById('arenaRuleTag'),
     roomCodeRow: document.getElementById('roomCodeRow'),
@@ -146,6 +187,7 @@
     btnCopyLink: document.getElementById('btnCopyLink'),
     waitingHint: document.getElementById('waitingHint'),
 
+    btnGoPass: document.getElementById('btnGoPass'),
     btnUndo: document.getElementById('btnUndo'),
     btnSurrender: document.getElementById('btnSurrender'),
     btnNewMatch: document.getElementById('btnNewMatch'),
@@ -170,65 +212,79 @@
     els.toast.textContent = msg;
     els.toast.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      els.toast.classList.add('hidden');
-    }, 2600);
+    toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 2600);
   }
 
   function getPlayerName() {
-    const val = els.playerNameInput.value.trim();
-    return val || 'Kỳ thủ';
+    return els.playerNameInput.value.trim() || 'Kỳ thủ';
   }
 
   function loadSavedName() {
     const saved = localStorage.getItem('caro_player_name');
-    if (saved) {
-      els.playerNameInput.value = saved;
-    } else {
-      els.playerNameInput.value = `Kỳ thủ ${Math.floor(100 + Math.random() * 900)}`;
-    }
+    els.playerNameInput.value = saved || `Kỳ thủ ${Math.floor(100 + Math.random() * 900)}`;
   }
 
   // ===== LOBBY GAME SWITCHER =====
   function setLobbyGame(gt) {
     state.lobbyGame = gt;
-    const isXQ = gt === 'xiangqi';
+    els.switchBtns.forEach((b) => b.classList.toggle('active', b.dataset.game === gt));
 
-    els.switchCaro.classList.toggle('active', !isXQ);
-    els.switchXiangqi.classList.toggle('active', isXQ);
+    const isCaro = gt === 'caro';
+    const isGo = gt === 'go';
 
-    if (isXQ) {
-      els.lobbyHeadline.textContent = 'Đấu Cờ Tướng trực tuyến chuẩn luật với bạn bè hoặc cùng AI';
-      els.lobbySubhead.textContent =
-        'Đầy đủ luật cản chân Mã, cản mắt Tượng, Pháo có ngòi, lộ mặt Tướng — tạo phòng gửi link chơi ngay.';
-      els.onlinePanelTitle.textContent = 'Chơi Cờ Tướng Trực Tuyến';
-      els.quickMatchDesc.textContent = 'Tự động tìm kỳ thủ Cờ Tướng đang chờ.';
-      els.createRoomTitle.textContent = 'Tạo phòng Cờ Tướng mới';
-      els.quickRuleSelect.classList.add('hidden');
-      els.createRuleGroup.classList.add('hidden');
-      els.aiRuleGroup.classList.add('hidden');
-      els.localRuleGroup.classList.add('hidden');
-      els.createTimerSelect.value = '60';
-      els.aiSideSelect.options[0].text = 'Quân Đỏ — 帥 (Đi trước)';
-      els.aiSideSelect.options[1].text = 'Quân Đen — 將 (Đi sau)';
-    } else {
+    els.quickRuleSelect.classList.toggle('hidden', !isCaro);
+    els.quickGoSizeSelect.classList.toggle('hidden', !isGo);
+    els.createRuleGroup.classList.toggle('hidden', !isCaro);
+    els.createGoSizeGroup.classList.toggle('hidden', !isGo);
+    els.aiRuleGroup.classList.toggle('hidden', !isCaro);
+    els.aiGoSizeGroup.classList.toggle('hidden', !isGo);
+    els.localRuleGroup.classList.toggle('hidden', !isCaro);
+    els.localGoSizeGroup.classList.toggle('hidden', !isGo);
+
+    if (gt === 'caro') {
       els.lobbyHeadline.textContent = 'Đấu Cờ Caro 15×15 trực tuyến với bạn bè hoặc thử sức cùng AI';
       els.lobbySubhead.textContent =
         'Tạo phòng gửi link trong 1 giây, ghép trận ngẫu nhiên, hỗ trợ luật chặn 2 đầu chuẩn Việt Nam.';
       els.onlinePanelTitle.textContent = 'Chơi Cờ Caro Trực Tuyến';
       els.quickMatchDesc.textContent = 'Tự động tìm đối thủ đang chờ theo luật bạn chọn.';
       els.createRoomTitle.textContent = 'Tạo phòng Cờ Caro mới';
-      els.quickRuleSelect.classList.remove('hidden');
-      els.createRuleGroup.classList.remove('hidden');
-      els.aiRuleGroup.classList.remove('hidden');
-      els.localRuleGroup.classList.remove('hidden');
       els.createTimerSelect.value = '30';
       els.aiSideSelect.options[0].text = 'Quân X (Đi trước)';
       els.aiSideSelect.options[1].text = 'Quân O (Đi sau)';
+    } else if (gt === 'xiangqi') {
+      els.lobbyHeadline.textContent = 'Đấu Cờ Tướng trực tuyến chuẩn luật với bạn bè hoặc cùng AI';
+      els.lobbySubhead.textContent =
+        'Đầy đủ luật cản chân Mã, cản mắt Tượng, Pháo có ngòi, lộ mặt Tướng — tạo phòng gửi link chơi ngay.';
+      els.onlinePanelTitle.textContent = 'Chơi Cờ Tướng Trực Tuyến';
+      els.quickMatchDesc.textContent = 'Tự động tìm kỳ thủ Cờ Tướng đang chờ.';
+      els.createRoomTitle.textContent = 'Tạo phòng Cờ Tướng mới';
+      els.createTimerSelect.value = '60';
+      els.aiSideSelect.options[0].text = 'Quân Đỏ — 帥 (Đi trước)';
+      els.aiSideSelect.options[1].text = 'Quân Đen — 將 (Đi sau)';
+    } else if (gt === 'chess') {
+      els.lobbyHeadline.textContent = 'Đấu Cờ Vua 8×8 chuẩn quốc tế trực tuyến hoặc cùng AI';
+      els.lobbySubhead.textContent =
+        'Hỗ trợ đầy đủ Nhập thành, bắt Tốt qua đường (En Passant), phong Hậu, chiếu hết & hòa Pat.';
+      els.onlinePanelTitle.textContent = 'Chơi Cờ Vua Trực Tuyến';
+      els.quickMatchDesc.textContent = 'Tự động ghép cặp với kỳ thủ Cờ Vua đang chờ.';
+      els.createRoomTitle.textContent = 'Tạo phòng Cờ Vua mới';
+      els.createTimerSelect.value = '60';
+      els.aiSideSelect.options[0].text = 'Quân Trắng — ♔ (Đi trước)';
+      els.aiSideSelect.options[1].text = 'Quân Đen — ♚ (Đi sau)';
+    } else if (gt === 'go') {
+      els.lobbyHeadline.textContent = 'Đấu Cờ Vây (Go) trực tuyến bàn 9×9 & 13×13 hoặc luyện với AI';
+      els.lobbySubhead.textContent =
+        'Đầy đủ luật tính khí, ăn quân, cấm tự sát, luật Ko (cướp cờ) và tự động tính điểm lãnh thổ + Komi 6.5.';
+      els.onlinePanelTitle.textContent = 'Chơi Cờ Vây Trực Tuyến';
+      els.quickMatchDesc.textContent = 'Chọn kích thước bàn để ghép trận Cờ Vây ngẫu nhiên.';
+      els.createRoomTitle.textContent = 'Tạo phòng Cờ Vây mới';
+      els.createTimerSelect.value = '60';
+      els.aiSideSelect.options[0].text = 'Quân Đen (Đi trước)';
+      els.aiSideSelect.options[1].text = 'Quân Trắng (+6.5 Komi)';
     }
   }
 
-  // ===== CARO BOARD DOM =====
+  // ===== 1. CARO BOARD DOM =====
   const caroCellNodes = [];
   function initCaroBoardDOM() {
     els.coordTop.innerHTML = '';
@@ -260,7 +316,7 @@
     }
   }
 
-  // ===== XIANGQI BOARD SVG & DOM =====
+  // ===== 2. XIANGQI BOARD DOM =====
   const xqCellNodes = [];
   function initXiangqiBoardDOM() {
     const ns = 'http://www.w3.org/2000/svg';
@@ -278,7 +334,6 @@
       svg.appendChild(l);
     };
 
-    // Outer double border around intersections (50..850, 50..950)
     const rect = document.createElementNS(ns, 'rect');
     rect.setAttribute('x', '38');
     rect.setAttribute('y', '38');
@@ -289,29 +344,21 @@
     rect.setAttribute('stroke-width', '3.5');
     svg.appendChild(rect);
 
-    // Horizontal lines (10 rows: y = 50 + r*100)
-    for (let r = 0; r < 10; r++) {
-      line(50, 50 + r * 100, 850, 50 + r * 100);
-    }
-
-    // Vertical lines (9 cols: x = 50 + c*100), interrupted by river for cols 1..7
+    for (let r = 0; r < 10; r++) line(50, 50 + r * 100, 850, 50 + r * 100);
     for (let c = 0; c < 9; c++) {
       const x = 50 + c * 100;
-      if (c === 0 || c === 8) {
-        line(x, 50, x, 950);
-      } else {
+      if (c === 0 || c === 8) line(x, 50, x, 950);
+      else {
         line(x, 50, x, 450);
         line(x, 550, x, 950);
       }
     }
 
-    // Palace diagonals (top: rows 0..2, cols 3..5; bottom: rows 7..9, cols 3..5)
     line(350, 50, 550, 250);
     line(550, 50, 350, 250);
     line(350, 750, 550, 950);
     line(550, 750, 350, 950);
 
-    // River labels: 楚河 / 漢界
     const makeText = (txt, x, y) => {
       const t = document.createElementNS(ns, 'text');
       t.setAttribute('x', x);
@@ -329,7 +376,6 @@
     makeText('楚  河', 240, 500);
     makeText('漢  界', 660, 500);
 
-    // Cannon & Pawn position crosshairs
     const markers = [
       [2, 1], [2, 7], [7, 1], [7, 7],
       [3, 0], [3, 2], [3, 4], [3, 6], [3, 8],
@@ -361,7 +407,6 @@
       }
     });
 
-    // Interactive 9x10 grid cells
     els.xqGrid.innerHTML = '';
     for (let vr = 0; vr < XQ.ROWS; vr++) {
       xqCellNodes[vr] = [];
@@ -370,7 +415,7 @@
         btn.type = 'button';
         btn.className = 'xq-cell';
         btn.addEventListener('click', () => {
-          const [br, bc] = viewToBoardCoord(vr, vc);
+          const [br, bc] = xqViewToBoard(vr, vc);
           handleXiangqiCellClick(br, bc);
         });
         els.xqGrid.appendChild(btn);
@@ -379,63 +424,147 @@
     }
   }
 
-  function isXiangqiFlipped() {
+  // ===== 3. CHESS BOARD DOM =====
+  const chessCellNodes = [];
+  function initChessBoardDOM() {
+    els.chessGrid.innerHTML = '';
+    for (let vr = 0; vr < CH.SIZE; vr++) {
+      chessCellNodes[vr] = [];
+      for (let vc = 0; vc < CH.SIZE; vc++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `chess-cell ${(vr + vc) % 2 === 0 ? 'light' : 'dark'}`;
+        btn.addEventListener('click', () => {
+          const [br, bc] = chessViewToBoard(vr, vc);
+          handleChessCellClick(br, bc);
+        });
+        els.chessGrid.appendChild(btn);
+        chessCellNodes[vr][vc] = btn;
+      }
+    }
+  }
+
+  // ===== 4. GO BOARD DOM (Dynamic 9x9 or 13x13) =====
+  let goCellNodes = [];
+  let builtGoSize = 0;
+  function ensureGoBoardDOM(size) {
+    if (builtGoSize === size) return;
+    builtGoSize = size;
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = els.goSvgGrid;
+    const dim = size * 100;
+    svg.setAttribute('viewBox', `0 0 ${dim} ${dim}`);
+    svg.innerHTML = '';
+
+    const line = (x1, y1, x2, y2, width = 2.4) => {
+      const l = document.createElementNS(ns, 'line');
+      l.setAttribute('x1', x1);
+      l.setAttribute('y1', y1);
+      l.setAttribute('x2', x2);
+      l.setAttribute('y2', y2);
+      l.setAttribute('stroke', '#5c3c1e');
+      l.setAttribute('stroke-width', width);
+      svg.appendChild(l);
+    };
+
+    const start = 50;
+    const end = dim - 50;
+    for (let i = 0; i < size; i++) {
+      const pos = 50 + i * 100;
+      const w = i === 0 || i === size - 1 ? 3.2 : 2.2;
+      line(start, pos, end, pos, w);
+      line(pos, start, pos, end, w);
+    }
+
+    // Star points (hoshi)
+    const stars =
+      size === 9
+        ? [[2, 2], [2, 6], [4, 4], [6, 2], [6, 6]]
+        : [[3, 3], [3, 9], [6, 6], [9, 3], [9, 9]];
+    stars.forEach(([r, c]) => {
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', 50 + c * 100);
+      dot.setAttribute('cy', 50 + r * 100);
+      dot.setAttribute('r', size === 9 ? '8' : '9');
+      dot.setAttribute('fill', '#4b3117');
+      svg.appendChild(dot);
+    });
+
+    els.goGrid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+    els.goGrid.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+    els.goGrid.innerHTML = '';
+    goCellNodes = [];
+
+    for (let r = 0; r < size; r++) {
+      goCellNodes[r] = [];
+      for (let c = 0; c < size; c++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'go-cell';
+        btn.setAttribute('aria-label', `Cờ Vây ${GO.toCoordLabel(r, c, size)}`);
+        btn.addEventListener('click', () => handleGoCellClick(r, c));
+        els.goGrid.appendChild(btn);
+        goCellNodes[r][c] = btn;
+      }
+    }
+  }
+
+  // ===== COORDINATE FLIPPING & SLIDE ANIMATIONS =====
+  function isFlipped() {
     return (
-      state.gameType === 'xiangqi' &&
+      (state.gameType === 'xiangqi' || state.gameType === 'chess') &&
       (state.mode === 'online' || state.mode === 'ai') &&
       state.mySymbol === 'b'
     );
   }
 
-  function viewToBoardCoord(vr, vc) {
-    return isXiangqiFlipped() ? [XQ.ROWS - 1 - vr, XQ.COLS - 1 - vc] : [vr, vc];
+  function xqViewToBoard(vr, vc) {
+    return isFlipped() ? [XQ.ROWS - 1 - vr, XQ.COLS - 1 - vc] : [vr, vc];
+  }
+  function xqBoardToView(br, bc) {
+    return isFlipped() ? [XQ.ROWS - 1 - br, XQ.COLS - 1 - bc] : [br, bc];
+  }
+  function chessViewToBoard(vr, vc) {
+    return isFlipped() ? [CH.SIZE - 1 - vr, CH.SIZE - 1 - vc] : [vr, vc];
+  }
+  function chessBoardToView(br, bc) {
+    return isFlipped() ? [CH.SIZE - 1 - br, CH.SIZE - 1 - bc] : [br, bc];
   }
 
-  function boardToViewCoord(br, bc) {
-    return isXiangqiFlipped() ? [XQ.ROWS - 1 - br, XQ.COLS - 1 - bc] : [br, bc];
-  }
-
-  function animateXiangqiSlide(piece, fromRow, fromCol, toRow, toCol, durationMs, onDone) {
-    if (!els.xqBoardInner || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  function animateBoardSlide(container, rows, cols, fromView, toView, srcCell, innerHtml, clsName, durationMs, onDone) {
+    if (!container || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onDone();
       return;
     }
-
-    const [fvr, fvc] = boardToViewCoord(fromRow, fromCol);
-    const [tvr, tvc] = boardToViewCoord(toRow, toCol);
-    const cellW = els.xqBoardInner.clientWidth / XQ.COLS;
-    const cellH = els.xqBoardInner.clientHeight / XQ.ROWS;
+    const cellW = container.clientWidth / cols;
+    const cellH = container.clientHeight / rows;
     if (!cellW || !cellH) {
       onDone();
       return;
     }
 
-    // Hide source piece while flying
-    const srcCell = xqCellNodes[fvr]?.[fvc];
-    const srcPieceEl = srcCell ? srcCell.querySelector('.xq-piece') : null;
-    if (srcPieceEl) srcPieceEl.style.visibility = 'hidden';
+    const srcChild = srcCell ? srcCell.querySelector('.xq-piece, .chess-piece') : null;
+    if (srcChild) srcChild.style.visibility = 'hidden';
 
-    const info = XQ.PIECE_LABELS[piece];
-    const colorCls = piece[0] === 'r' ? 'red' : 'black';
     const flyer = document.createElement('div');
-    flyer.className = 'xq-moving-piece';
+    flyer.className = clsName;
     flyer.style.width = `${cellW}px`;
     flyer.style.height = `${cellH}px`;
     flyer.style.left = '0';
     flyer.style.top = '0';
     flyer.style.transitionDuration = `${durationMs}ms`;
-    flyer.style.transform = `translate3d(${fvc * cellW}px, ${fvr * cellH}px, 0)`;
-    flyer.innerHTML = `<div class="xq-piece ${colorCls}"><span class="xq-piece-han">${info.han}</span><span class="xq-piece-vi">${info.vi}</span></div>`;
+    flyer.style.transform = `translate3d(${fromView[1] * cellW}px, ${fromView[0] * cellH}px, 0)`;
+    flyer.innerHTML = innerHtml;
 
-    els.xqBoardInner.appendChild(flyer);
-    // Force layout flush before transitioning
+    container.appendChild(flyer);
     flyer.getBoundingClientRect();
-    flyer.style.transform = `translate3d(${tvc * cellW}px, ${tvr * cellH}px, 0)`;
+    flyer.style.transform = `translate3d(${toView[1] * cellW}px, ${toView[0] * cellH}px, 0)`;
 
-    let finished = false;
+    let done = false;
     const finish = () => {
-      if (finished) return;
-      finished = true;
+      if (done) return;
+      done = true;
       flyer.remove();
       onDone();
     };
@@ -451,53 +580,41 @@
     svg.setAttribute('aria-hidden', 'true');
 
     if (symbol === 'X') {
-      const line1 = document.createElementNS(ns, 'line');
-      line1.setAttribute('x1', '8');
-      line1.setAttribute('y1', '8');
-      line1.setAttribute('x2', '28');
-      line1.setAttribute('y2', '28');
-      line1.setAttribute('stroke', '#e03c2f');
-      line1.setAttribute('stroke-width', '4.4');
-      line1.setAttribute('stroke-linecap', 'round');
-
-      const line2 = document.createElementNS(ns, 'line');
-      line2.setAttribute('x1', '28');
-      line2.setAttribute('y1', '8');
-      line2.setAttribute('x2', '8');
-      line2.setAttribute('y2', '28');
-      line2.setAttribute('stroke', '#e03c2f');
-      line2.setAttribute('stroke-width', '4.4');
-      line2.setAttribute('stroke-linecap', 'round');
-
-      svg.appendChild(line1);
-      svg.appendChild(line2);
+      const l1 = document.createElementNS(ns, 'line');
+      l1.setAttribute('x1', '8'); l1.setAttribute('y1', '8');
+      l1.setAttribute('x2', '28'); l1.setAttribute('y2', '28');
+      l1.setAttribute('stroke', '#e03c2f'); l1.setAttribute('stroke-width', '4.4');
+      l1.setAttribute('stroke-linecap', 'round');
+      const l2 = document.createElementNS(ns, 'line');
+      l2.setAttribute('x1', '28'); l2.setAttribute('y1', '8');
+      l2.setAttribute('x2', '8'); l2.setAttribute('y2', '28');
+      l2.setAttribute('stroke', '#e03c2f'); l2.setAttribute('stroke-width', '4.4');
+      l2.setAttribute('stroke-linecap', 'round');
+      svg.appendChild(l1);
+      svg.appendChild(l2);
     } else {
-      const circle = document.createElementNS(ns, 'circle');
-      circle.setAttribute('cx', '18');
-      circle.setAttribute('cy', '18');
-      circle.setAttribute('r', '10.5');
-      circle.setAttribute('fill', 'none');
-      circle.setAttribute('stroke', '#1d6fe2');
-      circle.setAttribute('stroke-width', '4.2');
-      svg.appendChild(circle);
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', '18'); c.setAttribute('cy', '18'); c.setAttribute('r', '10.5');
+      c.setAttribute('fill', 'none'); c.setAttribute('stroke', '#1d6fe2'); c.setAttribute('stroke-width', '4.2');
+      svg.appendChild(c);
     }
     return svg;
   }
 
   function canLocalUserMove() {
-    if (state.status !== 'playing' || state.xqAnimating) return false;
+    if (state.status !== 'playing' || state.animating) return false;
     if (state.mode === 'online') return state.turn === state.mySymbol;
     if (state.mode === 'ai') return state.turn === state.mySymbol && !state.aiThinking;
     if (state.mode === 'local') return true;
     return false;
   }
 
+  // ===== RENDERING =====
   function renderBoard() {
-    if (state.gameType === 'xiangqi') {
-      renderXiangqiBoard();
-    } else {
-      renderCaroBoard();
-    }
+    if (state.gameType === 'xiangqi') renderXiangqiBoard();
+    else if (state.gameType === 'chess') renderChessBoard();
+    else if (state.gameType === 'go') renderGoBoard();
+    else renderCaroBoard();
   }
 
   function renderCaroBoard() {
@@ -511,16 +628,13 @@
         const cell = caroCellNodes[r][c];
         const val = state.board[r][c];
         const prevVal = cell.dataset.piece || '';
-
         if (val !== prevVal) {
           cell.innerHTML = '';
           if (val) cell.appendChild(createStoneSVG(val));
           cell.dataset.piece = val || '';
         }
-
         cell.classList.toggle('last-move', Boolean(lastMove && lastMove.row === r && lastMove.col === c));
         cell.classList.toggle('win-cell', winSet.has(`${r},${c}`));
-
         const isPlayable = playableNow && val === null;
         cell.classList.toggle('playable', isPlayable);
         cell.classList.toggle('disabled', !isPlayable);
@@ -532,13 +646,13 @@
 
   function renderXiangqiBoard() {
     const lastMove = state.moves.length > 0 ? state.moves[state.moves.length - 1] : null;
-    const legalSet = new Set(state.xqLegalTargets.map(([r, c]) => `${r},${c}`));
-    const selKey = state.xqSelected ? `${state.xqSelected[0]},${state.xqSelected[1]}` : null;
-    const pickedKey = state.xqAiPicked ? `${state.xqAiPicked[0]},${state.xqAiPicked[1]}` : null;
+    const legalSet = new Set(state.legalTargets.map(([r, c]) => `${r},${c}`));
+    const selKey = state.selected ? `${state.selected[0]},${state.selected[1]}` : null;
+    const pickedKey = state.aiPicked ? `${state.aiPicked[0]},${state.aiPicked[1]}` : null;
 
     for (let vr = 0; vr < XQ.ROWS; vr++) {
       for (let vc = 0; vc < XQ.COLS; vc++) {
-        const [r, c] = viewToBoardCoord(vr, vc);
+        const [r, c] = xqViewToBoard(vr, vc);
         const cell = xqCellNodes[vr][vc];
         const piece = state.board[r][c];
         const key = `${r},${c}`;
@@ -558,22 +672,12 @@
         cell.classList.toggle('ai-picked', pickedKey === key);
         cell.classList.toggle('legal-move', isLegal && !piece);
         cell.classList.toggle('legal-capture', isLegal && Boolean(piece));
-        cell.classList.toggle(
-          'last-from',
-          Boolean(lastMove && lastMove.fromRow === r && lastMove.fromCol === c)
-        );
-        cell.classList.toggle(
-          'last-to',
-          Boolean(lastMove && lastMove.toRow === r && lastMove.toCol === c)
-        );
-        cell.classList.toggle(
-          'in-check',
-          Boolean(state.inCheck && piece === state.inCheck + 'K')
-        );
+        cell.classList.toggle('last-from', Boolean(lastMove && lastMove.fromRow === r && lastMove.fromCol === c));
+        cell.classList.toggle('last-to', Boolean(lastMove && lastMove.toRow === r && lastMove.toCol === c));
+        cell.classList.toggle('in-check', Boolean(state.inCheck && piece === state.inCheck + 'K'));
       }
     }
 
-    // Render captured pieces
     const renderCap = (container, list) => {
       container.innerHTML = '';
       if (!list || list.length === 0) {
@@ -593,16 +697,132 @@
     renderCap(els.capturedByBlack, state.captured.b);
   }
 
+  function renderChessBoard() {
+    const lastMove = state.moves.length > 0 ? state.moves[state.moves.length - 1] : null;
+    const legalSet = new Set(state.legalTargets.map(([r, c]) => `${r},${c}`));
+    const selKey = state.selected ? `${state.selected[0]},${state.selected[1]}` : null;
+    const pickedKey = state.aiPicked ? `${state.aiPicked[0]},${state.aiPicked[1]}` : null;
+
+    for (let vr = 0; vr < CH.SIZE; vr++) {
+      for (let vc = 0; vc < CH.SIZE; vc++) {
+        const [r, c] = chessViewToBoard(vr, vc);
+        const cell = chessCellNodes[vr][vc];
+        const piece = state.board[r][c];
+        const key = `${r},${c}`;
+
+        cell.innerHTML = '';
+        if (vc === 0) {
+          const rk = document.createElement('span');
+          rk.className = 'chess-coord rank';
+          rk.textContent = String(8 - r);
+          cell.appendChild(rk);
+        }
+        if (vr === 7) {
+          const fl = document.createElement('span');
+          fl.className = 'chess-coord file';
+          fl.textContent = String.fromCharCode(97 + c);
+          cell.appendChild(fl);
+        }
+
+        if (piece) {
+          const info = CH.PIECE_INFO[piece];
+          const span = document.createElement('span');
+          span.className = `chess-piece ${piece[0] === 'w' ? 'white' : 'black'}`;
+          span.textContent = info.glyph;
+          cell.appendChild(span);
+        }
+
+        const isLegal = legalSet.has(key);
+        cell.classList.toggle('selected', selKey === key);
+        cell.classList.toggle('ai-picked', pickedKey === key);
+        cell.classList.toggle('legal-move', isLegal && !piece);
+        cell.classList.toggle('legal-capture', isLegal && Boolean(piece));
+        cell.classList.toggle('last-from', Boolean(lastMove && lastMove.fromRow === r && lastMove.fromCol === c));
+        cell.classList.toggle('last-to', Boolean(lastMove && lastMove.toRow === r && lastMove.toCol === c));
+        cell.classList.toggle('in-check', Boolean(state.inCheck && piece === state.inCheck + 'K'));
+      }
+    }
+
+    const renderCap = (container, list) => {
+      container.innerHTML = '';
+      if (!list || list.length === 0) {
+        container.innerHTML = '<span class="muted small">—</span>';
+        return;
+      }
+      list.forEach((p) => {
+        const span = document.createElement('span');
+        span.className = 'chess-cap-glyph';
+        span.textContent = CH.PIECE_INFO[p]?.glyph || p;
+        container.appendChild(span);
+      });
+    };
+    renderCap(els.chessCapturedByWhite, state.captured.w);
+    renderCap(els.chessCapturedByBlack, state.captured.b);
+  }
+
+  function renderGoBoard() {
+    const size = state.board.length;
+    ensureGoBoardDOM(size);
+    const lastMove = state.moves.length > 0 ? state.moves[state.moves.length - 1] : null;
+    const playableNow = canLocalUserMove();
+    const hoverCls = state.turn === 'b' ? 'hover-b' : 'hover-w';
+
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const cell = goCellNodes[r][c];
+        const val = state.board[r][c];
+        const prevVal = cell.dataset.piece || '';
+
+        if (val !== prevVal) {
+          cell.innerHTML = '';
+          if (val) {
+            const stone = document.createElement('div');
+            stone.className = `go-stone ${val === 'b' ? 'black' : 'white'}`;
+            cell.appendChild(stone);
+          }
+          cell.dataset.piece = val || '';
+        }
+
+        const isLast = Boolean(lastMove && !lastMove.pass && lastMove.row === r && lastMove.col === c);
+        cell.classList.toggle('last-move', isLast);
+        const isPlayable = playableNow && val === null;
+        cell.classList.toggle('playable', isPlayable);
+        cell.classList.toggle('hover-b', isPlayable && hoverCls === 'hover-b');
+        cell.classList.toggle('hover-w', isPlayable && hoverCls === 'hover-w');
+      }
+    }
+
+    els.goCapBlack.textContent = String(state.goCaptures?.b || 0);
+    els.goCapWhite.textContent = String(state.goCaptures?.w || 0);
+  }
+
   function renderHUD() {
-    const [first, second] = sideKeys();
-    const isXQ = state.gameType === 'xiangqi';
+    const gt = state.gameType;
+    const [first, second] = sideKeys(gt);
     const p1 = state.players[first];
     const p2 = state.players[second];
 
-    els.badgePlayer1.textContent = isXQ ? '帥' : 'X';
-    els.badgePlayer2.textContent = isXQ ? '將' : 'O';
-    els.badgePlayer1.className = `piece-badge ${isXQ ? 'piece-xq-red' : 'piece-x'}`;
-    els.badgePlayer2.className = `piece-badge ${isXQ ? 'piece-xq-black' : 'piece-o'}`;
+    if (gt === 'xiangqi') {
+      els.badgePlayer1.textContent = '帥';
+      els.badgePlayer2.textContent = '將';
+      els.badgePlayer1.className = 'piece-badge piece-xq-red';
+      els.badgePlayer2.className = 'piece-badge piece-xq-black';
+    } else if (gt === 'chess') {
+      els.badgePlayer1.textContent = '♔';
+      els.badgePlayer2.textContent = '♚';
+      els.badgePlayer1.className = 'piece-badge piece-chess-white';
+      els.badgePlayer2.className = 'piece-badge piece-chess-black';
+    } else if (gt === 'go') {
+      els.badgePlayer1.textContent = 'Đen';
+      els.badgePlayer2.textContent = 'Trắng';
+      els.badgePlayer1.className = 'piece-badge piece-go-black';
+      els.badgePlayer2.className = 'piece-badge piece-go-white';
+    } else {
+      els.badgePlayer1.textContent = 'X';
+      els.badgePlayer2.textContent = 'O';
+      els.badgePlayer1.className = 'piece-badge piece-x';
+      els.badgePlayer2.className = 'piece-badge piece-o';
+    }
 
     els.namePlayer1.textContent = p1 ? p1.name : 'Đang chờ...';
     els.namePlayer2.textContent = p2 ? p2.name : 'Đang chờ đối thủ...';
@@ -618,32 +838,29 @@
       els.rolePlayer2.textContent =
         state.mySymbol === second ? 'Bạn' : `AI (${difficultyLabel(state.aiDifficulty)})`;
     } else {
-      els.rolePlayer1.textContent = isXQ ? 'Quân Đỏ (Đi trước)' : 'Đi trước';
-      els.rolePlayer2.textContent = isXQ ? 'Quân Đen (Đi sau)' : 'Đi sau';
+      els.rolePlayer1.textContent = `${sideLabel(first)} (Đi trước)`;
+      els.rolePlayer2.textContent = `${sideLabel(second)} (Đi sau)`;
     }
 
     els.cardPlayer1.classList.toggle('active-turn', state.status === 'playing' && state.turn === first);
     els.cardPlayer2.classList.toggle('active-turn', state.status === 'playing' && state.turn === second);
 
-    if (state.status === 'waiting') {
-      els.turnStatusText.textContent = 'Chờ đối thủ vào phòng';
-    } else if (state.status === 'finished') {
-      els.turnStatusText.textContent = 'Ván đấu kết thúc';
-    } else if (state.mode === 'ai' && state.aiThinking) {
-      els.turnStatusText.textContent = 'AI đang suy nghĩ...';
-    } else if (state.mode === 'online' || state.mode === 'ai') {
+    if (state.status === 'waiting') els.turnStatusText.textContent = 'Chờ đối thủ vào phòng';
+    else if (state.status === 'finished') els.turnStatusText.textContent = 'Ván đấu kết thúc';
+    else if (state.mode === 'ai' && state.aiThinking) els.turnStatusText.textContent = 'AI đang suy nghĩ...';
+    else if (state.mode === 'online' || state.mode === 'ai') {
       els.turnStatusText.textContent = state.turn === state.mySymbol ? 'Lượt của bạn' : 'Lượt đối thủ';
     } else {
       els.turnStatusText.textContent = `Lượt bên ${sideLabel(state.turn)}`;
     }
 
-    // Check warning badge (Xiangqi)
-    els.checkBadge.classList.toggle(
-      'hidden',
-      !(isXQ && state.status === 'playing' && state.inCheck)
-    );
+    // Check badge (Xiangqi / Chess)
+    const showCheck =
+      (gt === 'xiangqi' || gt === 'chess') && state.status === 'playing' && Boolean(state.inCheck);
+    els.checkBadge.classList.toggle('hidden', !showCheck);
+    if (showCheck) els.checkBadge.textContent = gt === 'xiangqi' ? 'CHIẾU TƯỚNG!' : 'CHIẾU VUA!';
 
-    // Timer display
+    // Timer
     if (state.mode === 'online' && state.turnLimit > 0 && state.status === 'playing') {
       els.turnTimerPill.classList.remove('hidden');
       els.turnTimerPill.textContent = `${state.timeLeft}s`;
@@ -653,29 +870,36 @@
     }
 
     // Sidebar header
-    const gameTitle = isXQ ? 'CỜ TƯỚNG' : 'CỜ CARO';
-    els.arenaRuleTag.textContent = isXQ
-      ? 'Luật chuẩn'
-      : state.rule === 'block2'
-        ? 'Chặn 2 đầu'
-        : 'Tự do';
+    const gTitle = gameDisplayName(gt).toUpperCase();
+    els.arenaRuleTag.textContent =
+      gt === 'caro'
+        ? state.rule === 'block2'
+          ? 'Chặn 2 đầu'
+          : 'Tự do'
+        : gt === 'go'
+          ? `Bàn ${state.boardSize}×${state.boardSize}`
+          : 'Luật chuẩn';
 
     if (state.mode === 'online') {
-      els.modeBadgeLabel.textContent = `${gameTitle} • ONLINE`;
+      els.modeBadgeLabel.textContent = `${gTitle} • ONLINE`;
       els.roomCodeRow.classList.remove('hidden');
       els.arenaRoomCode.textContent = state.roomCode || '------';
       els.waitingHint.classList.toggle('hidden', state.status !== 'waiting');
     } else if (state.mode === 'ai') {
-      els.modeBadgeLabel.textContent = `${gameTitle} • AI ${difficultyLabel(state.aiDifficulty).toUpperCase()}`;
+      els.modeBadgeLabel.textContent = `${gTitle} • AI ${difficultyLabel(state.aiDifficulty).toUpperCase()}`;
       els.roomCodeRow.classList.add('hidden');
       els.waitingHint.classList.add('hidden');
     } else {
-      els.modeBadgeLabel.textContent = `${gameTitle} • 2 NGƯỜI`;
+      els.modeBadgeLabel.textContent = `${gTitle} • 2 NGƯỜI`;
       els.roomCodeRow.classList.add('hidden');
       els.waitingHint.classList.add('hidden');
     }
 
-    // Undo Banner (Online)
+    // Go Pass button
+    els.btnGoPass.classList.toggle('hidden', gt !== 'go');
+    els.btnGoPass.disabled = !canLocalUserMove();
+
+    // Undo Banner
     if (state.mode === 'online' && state.pendingUndo && state.pendingUndo.from !== state.mySymbol) {
       els.undoBannerText.textContent = `${state.pendingUndo.name} xin đi lại 1 nước.`;
       els.undoBanner.classList.remove('hidden');
@@ -688,7 +912,7 @@
       els.resultBanner.classList.remove('hidden');
       if (state.winner === 'DRAW') {
         els.resultTitle.textContent = 'Hòa cờ!';
-        els.resultSubtitle.textContent = 'Bàn cờ đã kín nước đi.';
+        els.resultSubtitle.textContent = reasonText(state.winReason);
       } else {
         const winPlayer = state.players[state.winner];
         const winName = winPlayer ? winPlayer.name : `Bên ${sideLabel(state.winner)}`;
@@ -697,7 +921,7 @@
       }
 
       if (state.mode === 'online') {
-        const hasBoth = Boolean(state.players[first] && state.players[second]);
+        const hasBoth = Boolean(p1 && p2);
         const iVoted = state.rematchVotes.includes(state.mySymbol);
         els.btnRematchBanner.disabled = !hasBoth || iVoted;
         els.btnRematchBanner.textContent = !hasBoth
@@ -715,7 +939,7 @@
       els.resultBanner.classList.add('hidden');
     }
 
-    // Sidebar action buttons
+    // Sidebar actions
     const lastMove = state.moves[state.moves.length - 1];
     if (state.mode === 'online') {
       const canAskUndo =
@@ -729,7 +953,8 @@
       els.btnNewMatch.disabled = state.status !== 'finished' || !p1 || !p2;
       els.btnNewMatch.textContent = state.rematchVotes.includes(state.mySymbol) ? 'Đã gửi...' : 'Chơi lại';
     } else {
-      els.btnUndo.disabled = state.moves.length === 0 || state.status !== 'playing' || state.aiThinking;
+      els.btnUndo.disabled =
+        state.moves.length === 0 || state.status !== 'playing' || state.aiThinking || state.animating;
       els.btnUndo.textContent = 'Đi lại';
       els.btnSurrender.disabled = state.status !== 'playing';
       els.btnNewMatch.disabled = false;
@@ -741,8 +966,8 @@
 
   function renderHistory() {
     els.moveCountBadge.textContent = String(state.moves.length);
-    const isXQ = state.gameType === 'xiangqi';
-    els.historyList.classList.toggle('single-col', isXQ);
+    const singleCol = state.gameType === 'xiangqi' || state.gameType === 'chess';
+    els.historyList.classList.toggle('single-col', singleCol);
 
     if (state.moves.length === 0) {
       els.historyList.innerHTML =
@@ -754,14 +979,17 @@
     state.moves.forEach((m, idx) => {
       const div = document.createElement('div');
       div.className = 'history-item mono';
-      if (isXQ) {
-        const text =
-          m.notation ||
-          XQ.formatMoveNotation(m.piece, m.fromRow, m.fromCol, m.toRow, m.toCol, m.captured);
-        div.innerHTML = `<span class="muted">#${idx + 1}</span><span class="sym-${m.player}">${sideLabel(m.player, 'xiangqi')}</span><span>${text}</span>`;
-      } else {
-        div.innerHTML = `<span class="muted">#${idx + 1}</span><span class="sym-${m.player}">${m.player}</span><span>${toCoordLabel(m.row, m.col)}</span>`;
-      }
+      const label = sideLabel(m.player, state.gameType);
+      const coord =
+        m.notation ||
+        (state.gameType === 'caro'
+          ? toCoordLabel(m.row, m.col)
+          : state.gameType === 'go'
+            ? m.pass
+              ? 'Pass'
+              : GO.toCoordLabel(m.row, m.col, state.boardSize)
+            : '');
+      div.innerHTML = `<span class="muted">#${idx + 1}</span><span class="sym-${m.player}">${label}</span><span>${coord}</span>`;
       frag.appendChild(div);
     });
     els.historyList.innerHTML = '';
@@ -780,9 +1008,18 @@
       case 'five':
         return 'Đạt đủ 5 quân liên tiếp hợp lệ.';
       case 'checkmate':
-        return 'Chiếu bí Tướng đối phương!';
+        return state.gameType === 'chess' ? 'Chiếu hết Vua đối phương!' : 'Chiếu bí Tướng đối phương!';
       case 'stalemate':
         return 'Đối phương hết nước đi hợp lệ.';
+      case 'draw_stalemate':
+        return 'Hòa Pat — hết nước đi nhưng không bị chiếu.';
+      case 'draw_material':
+        return 'Hòa cờ — không đủ quân để chiếu hết.';
+      case 'go_score':
+        if (state.goScore) {
+          return `Tính điểm: Đen ${state.goScore.black} — Trắng ${state.goScore.white} (gồm +6.5 Komi).`;
+        }
+        return 'Cả 2 bên đã bỏ lượt, phân thắng bại theo điểm lãnh thổ.';
       case 'timeout':
         return 'Đối thủ hết thời gian suy nghĩ.';
       case 'surrender':
@@ -818,15 +1055,18 @@
   function switchToArena(mode, gameType) {
     state.mode = mode;
     state.gameType = gameType;
-    state.xqSelected = null;
-    state.xqLegalTargets = [];
+    state.selected = null;
+    state.legalTargets = [];
+    state.aiPicked = null;
+    state.animating = false;
 
     els.lobbyView.classList.add('hidden');
     els.arenaView.classList.remove('hidden');
 
-    const isXQ = gameType === 'xiangqi';
-    els.caroStage.classList.toggle('hidden', isXQ);
-    els.xiangqiStage.classList.toggle('hidden', !isXQ);
+    els.caroStage.classList.toggle('hidden', gameType !== 'caro');
+    els.xiangqiStage.classList.toggle('hidden', gameType !== 'xiangqi');
+    els.chessStage.classList.toggle('hidden', gameType !== 'chess');
+    els.goStage.classList.toggle('hidden', gameType !== 'go');
 
     const isOnline = mode === 'online';
     els.chatInput.disabled = !isOnline;
@@ -834,7 +1074,6 @@
       ? 'Nhắn tin với đối thủ...'
       : 'Trò chuyện chỉ khả dụng ở chế độ Online';
     els.quickPhrases.classList.toggle('hidden', !isOnline);
-
     setActiveTab(isOnline ? 'chat' : 'history');
   }
 
@@ -845,10 +1084,10 @@
     state.mode = null;
     state.roomCode = null;
     state.aiThinking = false;
-    state.xqSelected = null;
-    state.xqLegalTargets = [];
-    state.xqAiPicked = null;
-    state.xqAnimating = false;
+    state.selected = null;
+    state.legalTargets = [];
+    state.aiPicked = null;
+    state.animating = false;
     els.arenaView.classList.add('hidden');
     els.lobbyView.classList.remove('hidden');
 
@@ -869,21 +1108,15 @@
     els.historyPanel.classList.toggle('hidden', isChat);
   }
 
-  // ===== CARO MOVE HANDLING =====
+  // ===== 1. CARO HANDLER =====
   function handleCaroCellClick(row, col) {
-    if (state.gameType !== 'caro') return;
-    if (!canLocalUserMove()) return;
-    if (state.board[row][col] !== null) return;
-
+    if (state.gameType !== 'caro' || !canLocalUserMove() || state.board[row][col] !== null) return;
     if (state.mode === 'online') {
       socket.emit('makeMove', { row, col });
       return;
     }
-
     applyOfflineCaroMove(row, col, state.turn);
-    if (state.mode === 'ai' && state.status === 'playing' && state.turn !== state.mySymbol) {
-      triggerAIMove();
-    }
+    if (state.mode === 'ai' && state.status === 'playing' && state.turn !== state.mySymbol) triggerAIMove();
   }
 
   function applyOfflineCaroMove(row, col, symbol) {
@@ -904,7 +1137,6 @@
       renderHUD();
       return;
     }
-
     if (isBoardFull(state.board)) {
       state.status = 'finished';
       state.winner = 'DRAW';
@@ -914,57 +1146,45 @@
       renderHUD();
       return;
     }
-
     state.turn = symbol === 'X' ? 'O' : 'X';
     renderBoard();
     renderHUD();
   }
 
-  // ===== XIANGQI MOVE HANDLING =====
+  // ===== 2. XIANGQI HANDLER =====
   function handleXiangqiCellClick(r, c) {
-    if (state.gameType !== 'xiangqi') return;
-    if (!canLocalUserMove()) return;
-
+    if (state.gameType !== 'xiangqi' || !canLocalUserMove()) return;
     const clickedPiece = state.board[r][c];
     const activeColor = state.turn;
 
-    // Select own piece
     if (clickedPiece && clickedPiece[0] === activeColor) {
-      if (state.xqSelected && state.xqSelected[0] === r && state.xqSelected[1] === c) {
-        state.xqSelected = null;
-        state.xqLegalTargets = [];
+      if (state.selected && state.selected[0] === r && state.selected[1] === c) {
+        state.selected = null;
+        state.legalTargets = [];
       } else {
-        state.xqSelected = [r, c];
-        state.xqLegalTargets = XQ.getLegalMoves(state.board, r, c);
+        state.selected = [r, c];
+        state.legalTargets = XQ.getLegalMoves(state.board, r, c);
       }
       renderXiangqiBoard();
       return;
     }
 
-    // Attempt to move selected piece to (r, c)
-    if (state.xqSelected) {
-      const [fr, fc] = state.xqSelected;
-      const isLegal = state.xqLegalTargets.some(([tr, tc]) => tr === r && tc === c);
+    if (state.selected) {
+      const [fr, fc] = state.selected;
+      const isLegal = state.legalTargets.some(([tr, tc]) => tr === r && tc === c);
+      state.selected = null;
+      state.legalTargets = [];
       if (!isLegal) {
-        state.xqSelected = null;
-        state.xqLegalTargets = [];
         renderXiangqiBoard();
         return;
       }
-
-      state.xqSelected = null;
-      state.xqLegalTargets = [];
-
       if (state.mode === 'online') {
         socket.emit('makeMove', { fromRow: fr, fromCol: fc, toRow: r, toCol: c });
         renderXiangqiBoard();
         return;
       }
-
       applyOfflineXiangqiMove(fr, fc, r, c, activeColor);
-      if (state.mode === 'ai' && state.status === 'playing' && state.turn !== state.mySymbol) {
-        triggerAIMove();
-      }
+      if (state.mode === 'ai' && state.status === 'playing' && state.turn !== state.mySymbol) triggerAIMove();
     }
   }
 
@@ -973,18 +1193,10 @@
     const captured = state.board[toRow][toCol];
     state.board[toRow][toCol] = piece;
     state.board[fromRow][fromCol] = null;
-    if (captured) {
-      state.captured[color].push(captured);
-    }
+    if (captured) state.captured[color].push(captured);
 
     state.moves.push({
-      fromRow,
-      fromCol,
-      toRow,
-      toCol,
-      piece,
-      captured,
-      player: color,
+      fromRow, fromCol, toRow, toCol, piece, captured, player: color,
       notation: XQ.formatMoveNotation(piece, fromRow, fromCol, toRow, toCol, captured),
     });
 
@@ -1013,7 +1225,191 @@
     renderHUD();
   }
 
-  // ===== AI MOVE =====
+  // ===== 3. CHESS HANDLER =====
+  function handleChessCellClick(r, c) {
+    if (state.gameType !== 'chess' || !canLocalUserMove()) return;
+    const clickedPiece = state.board[r][c];
+    const activeColor = state.turn;
+    const st = { board: state.board, ...state.chessMeta };
+
+    if (clickedPiece && clickedPiece[0] === activeColor) {
+      if (state.selected && state.selected[0] === r && state.selected[1] === c) {
+        state.selected = null;
+        state.legalTargets = [];
+      } else {
+        state.selected = [r, c];
+        state.legalTargets = CH.getLegalMoves(st, r, c);
+      }
+      renderChessBoard();
+      return;
+    }
+
+    if (state.selected) {
+      const [fr, fc] = state.selected;
+      const isLegal = state.legalTargets.some(([tr, tc]) => tr === r && tc === c);
+      state.selected = null;
+      state.legalTargets = [];
+      if (!isLegal) {
+        renderChessBoard();
+        return;
+      }
+      if (state.mode === 'online') {
+        socket.emit('makeMove', { fromRow: fr, fromCol: fc, toRow: r, toCol: c });
+        renderChessBoard();
+        return;
+      }
+      applyOfflineChessMove(fr, fc, r, c, activeColor);
+      if (state.mode === 'ai' && state.status === 'playing' && state.turn !== state.mySymbol) triggerAIMove();
+    }
+  }
+
+  function applyOfflineChessMove(fromRow, fromCol, toRow, toCol, color) {
+    const curSt = { board: state.board, ...state.chessMeta };
+    const prevSnapshot = CH.cloneState(curSt);
+    const res = CH.applyMoveToState(curSt, fromRow, fromCol, toRow, toCol);
+
+    state.board = res.nextState.board;
+    state.chessMeta = { castling: res.nextState.castling, enPassant: res.nextState.enPassant };
+    if (res.captured) state.captured[color].push(res.captured);
+
+    state.moves.push({
+      fromRow, fromCol, toRow, toCol,
+      piece: res.piece,
+      captured: res.captured,
+      player: color,
+      prevSnapshot,
+      notation: CH.formatNotation(
+        res.piece, fromRow, fromCol, toRow, toCol, res.captured, res.isCastle, res.promoted
+      ),
+    });
+
+    const nextColor = CH.opponentOf(color);
+    const nextSt = { board: state.board, ...state.chessMeta };
+    const oppInCheck = CH.isInCheck(state.board, nextColor);
+    state.inCheck = oppInCheck ? nextColor : null;
+
+    if (!CH.hasAnyLegalMove(nextSt, nextColor)) {
+      state.status = 'finished';
+      if (oppInCheck) {
+        state.winner = color;
+        state.winReason = 'checkmate';
+        state.players[color].score += 1;
+        if (state.mode === 'ai' && color !== state.mySymbol) SFX.playLose();
+        else SFX.playWin();
+      } else {
+        state.winner = 'DRAW';
+        state.winReason = 'draw_stalemate';
+      }
+      renderBoard();
+      renderHUD();
+      return;
+    }
+
+    if (CH.isInsufficientMaterial(state.board)) {
+      state.status = 'finished';
+      state.winner = 'DRAW';
+      state.winReason = 'draw_material';
+      renderBoard();
+      renderHUD();
+      return;
+    }
+
+    if (oppInCheck) SFX.playCheck();
+    else if (res.captured) SFX.playCapture();
+    else SFX.playStone(color === 'w');
+
+    state.turn = nextColor;
+    renderBoard();
+    renderHUD();
+  }
+
+  // ===== 4. GO HANDLER =====
+  function handleGoCellClick(row, col) {
+    if (state.gameType !== 'go' || !canLocalUserMove()) return;
+    if (state.mode === 'online') {
+      const check = GO.tryPlayMove(state.board, row, col, state.mySymbol, state.goPrevHash);
+      if (!check.ok) {
+        if (check.reason === 'ko') showToast('Vi phạm luật Ko (cướp cờ) — không được đi lặp lại ngay!');
+        else if (check.reason === 'suicide') showToast('Nước đi tự sát không hợp lệ!');
+        return;
+      }
+      socket.emit('makeMove', { row, col });
+      return;
+    }
+
+    const ok = applyOfflineGoMove(row, col, state.turn);
+    if (ok && state.mode === 'ai' && state.status === 'playing' && state.turn !== state.mySymbol) {
+      triggerAIMove();
+    }
+  }
+
+  function applyOfflineGoMove(row, col, color) {
+    const curHash = GO.boardHash(state.board);
+    const res = GO.tryPlayMove(state.board, row, col, color, state.goPrevHash);
+    if (!res.ok) {
+      if (res.reason === 'ko') showToast('Vi phạm luật Ko (cướp cờ)!');
+      else if (res.reason === 'suicide') showToast('Nước đi tự sát không hợp lệ!');
+      return false;
+    }
+
+    const prevBoard = GO.cloneBoard(state.board);
+    const prevGoPrevHash = state.goPrevHash;
+    const prevPassCount = state.goPassCount;
+
+    state.board = res.board;
+    state.goPrevHash = curHash;
+    state.goPassCount = 0;
+    state.goCaptures[color] += res.capturedStones.length;
+    state.moves.push({
+      row, col, player: color,
+      capturedCount: res.capturedStones.length,
+      prevBoard, prevGoPrevHash, prevPassCount,
+      notation: GO.toCoordLabel(row, col, state.boardSize),
+    });
+
+    if (res.capturedStones.length > 0) SFX.playCapture();
+    else SFX.playStone(color === 'b');
+
+    state.turn = GO.opponentOf(color);
+    renderBoard();
+    renderHUD();
+    return true;
+  }
+
+  function applyOfflineGoPass(color) {
+    const prevBoard = GO.cloneBoard(state.board);
+    const prevGoPrevHash = state.goPrevHash;
+    const prevPassCount = state.goPassCount;
+
+    state.goPassCount += 1;
+    state.goPrevHash = null;
+    state.moves.push({
+      pass: true, player: color, capturedCount: 0,
+      prevBoard, prevGoPrevHash, prevPassCount,
+      notation: 'Bỏ lượt',
+    });
+
+    if (state.goPassCount >= 2) {
+      const score = GO.computeAreaScore(state.board);
+      state.goScore = score;
+      state.status = 'finished';
+      state.winner = score.winner;
+      state.winReason = 'go_score';
+      state.players[score.winner].score += 1;
+      if (state.mode === 'ai' && score.winner !== state.mySymbol) SFX.playLose();
+      else SFX.playWin();
+      renderBoard();
+      renderHUD();
+      return;
+    }
+
+    showToast(`${sideLabel(color, 'go')} đã bỏ lượt (Pass).`);
+    state.turn = GO.opponentOf(color);
+    renderBoard();
+    renderHUD();
+  }
+
+  // ===== AI MOVE DISPATCHER =====
   function triggerAIMove() {
     state.aiThinking = true;
     renderBoard();
@@ -1021,13 +1417,14 @@
 
     const [first, second] = sideKeys();
     const aiSymbol = state.mySymbol === first ? second : first;
-    const thinkDelay = state.gameType === 'xiangqi' ? 600 : 260;
+    const thinkDelay = state.gameType === 'caro' ? 260 : 580;
 
     setTimeout(() => {
       if (state.mode !== 'ai' || state.status !== 'playing') {
         state.aiThinking = false;
         return;
       }
+
       if (state.gameType === 'xiangqi') {
         const move = XiangqiAI.computeBestMove(state.board, aiSymbol, state.aiDifficulty);
         if (!move) {
@@ -1035,56 +1432,141 @@
           renderHUD();
           return;
         }
-        // Step 1: Highlight the piece AI is about to move so the player's eye catches it
-        state.xqAiPicked = [move.fromRow, move.fromCol];
-        state.xqAnimating = true;
+        state.aiPicked = [move.fromRow, move.fromCol];
+        state.animating = true;
         renderXiangqiBoard();
 
         setTimeout(() => {
           if (state.mode !== 'ai' || state.status !== 'playing') {
-            state.xqAiPicked = null;
-            state.xqAnimating = false;
+            state.aiPicked = null;
+            state.animating = false;
             state.aiThinking = false;
             return;
           }
-          // Step 2: Smoothly glide the piece from origin to destination
           const piece = state.board[move.fromRow][move.fromCol];
-          state.xqAiPicked = null;
-          animateXiangqiSlide(piece, move.fromRow, move.fromCol, move.toRow, move.toCol, 420, () => {
-            state.xqAnimating = false;
-            state.aiThinking = false;
-            if (state.mode === 'ai' && state.status === 'playing') {
-              applyOfflineXiangqiMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
+          const info = XQ.PIECE_LABELS[piece];
+          const colorCls = piece[0] === 'r' ? 'red' : 'black';
+          const fView = xqBoardToView(move.fromRow, move.fromCol);
+          const tView = xqBoardToView(move.toRow, move.toCol);
+          state.aiPicked = null;
+          animateBoardSlide(
+            els.xqBoardInner,
+            XQ.ROWS,
+            XQ.COLS,
+            fView,
+            tView,
+            xqCellNodes[fView[0]]?.[fView[1]],
+            `<div class="xq-piece ${colorCls}"><span class="xq-piece-han">${info.han}</span><span class="xq-piece-vi">${info.vi}</span></div>`,
+            'xq-moving-piece',
+            420,
+            () => {
+              state.animating = false;
+              state.aiThinking = false;
+              if (state.mode === 'ai' && state.status === 'playing') {
+                applyOfflineXiangqiMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
+              }
             }
-          });
-        }, 340);
-      } else {
-        const move = CaroAI.computeBestMove(state.board, aiSymbol, state.aiDifficulty, state.rule);
-        state.aiThinking = false;
-        if (move) {
-          applyOfflineCaroMove(move.row, move.col, aiSymbol);
-        }
+          );
+        }, 320);
+        return;
       }
+
+      if (state.gameType === 'chess') {
+        const st = { board: state.board, ...state.chessMeta };
+        const move = ChessAI.computeBestMove(st, aiSymbol, state.aiDifficulty);
+        if (!move) {
+          state.aiThinking = false;
+          renderHUD();
+          return;
+        }
+        state.aiPicked = [move.fromRow, move.fromCol];
+        state.animating = true;
+        renderChessBoard();
+
+        setTimeout(() => {
+          if (state.mode !== 'ai' || state.status !== 'playing') {
+            state.aiPicked = null;
+            state.animating = false;
+            state.aiThinking = false;
+            return;
+          }
+          const piece = state.board[move.fromRow][move.fromCol];
+          const info = CH.PIECE_INFO[piece];
+          const colorCls = piece[0] === 'w' ? 'white' : 'black';
+          const fView = chessBoardToView(move.fromRow, move.fromCol);
+          const tView = chessBoardToView(move.toRow, move.toCol);
+          state.aiPicked = null;
+          animateBoardSlide(
+            els.chessBoardInner,
+            CH.SIZE,
+            CH.SIZE,
+            fView,
+            tView,
+            chessCellNodes[fView[0]]?.[fView[1]],
+            `<span class="chess-piece ${colorCls}">${info.glyph}</span>`,
+            'chess-moving-piece',
+            400,
+            () => {
+              state.animating = false;
+              state.aiThinking = false;
+              if (state.mode === 'ai' && state.status === 'playing') {
+                applyOfflineChessMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
+              }
+            }
+          );
+        }, 300);
+        return;
+      }
+
+      if (state.gameType === 'go') {
+        const move = GoAI.computeBestMove(state.board, aiSymbol, state.aiDifficulty, state.goPrevHash);
+        state.aiThinking = false;
+        if (!move || move.pass) applyOfflineGoPass(aiSymbol);
+        else applyOfflineGoMove(move.row, move.col, aiSymbol);
+        return;
+      }
+
+      // Caro
+      const move = CaroAI.computeBestMove(state.board, aiSymbol, state.aiDifficulty, state.rule);
+      state.aiThinking = false;
+      if (move) applyOfflineCaroMove(move.row, move.col, aiSymbol);
     }, thinkDelay);
   }
 
+  // ===== OFFLINE STARTERS =====
   function resetOfflineBoard() {
-    const [first] = sideKeys();
-    state.board =
-      state.gameType === 'xiangqi' ? XQ.createInitialBoard() : createBoard(BOARD_SIZE);
+    const gt = state.gameType;
+    const [first, second] = sideKeys(gt);
     state.moves = [];
     state.turn = first;
     state.status = 'playing';
     state.winner = null;
     state.winLine = [];
     state.winReason = null;
-    state.captured = { r: [], b: [] };
+    state.captured = { [first]: [], [second]: [] };
     state.inCheck = null;
-    state.xqSelected = null;
-    state.xqLegalTargets = [];
-    state.xqAiPicked = null;
-    state.xqAnimating = false;
+    state.chessMeta = null;
+    state.goCaptures = { b: 0, w: 0 };
+    state.goPrevHash = null;
+    state.goPassCount = 0;
+    state.goScore = null;
+    state.selected = null;
+    state.legalTargets = [];
+    state.aiPicked = null;
+    state.animating = false;
     state.aiThinking = false;
+
+    if (gt === 'xiangqi') {
+      state.board = XQ.createInitialBoard();
+    } else if (gt === 'chess') {
+      const init = CH.createInitialState();
+      state.board = init.board;
+      state.chessMeta = { castling: init.castling, enPassant: init.enPassant };
+    } else if (gt === 'go') {
+      state.board = GO.createBoard(state.boardSize);
+    } else {
+      state.board = createBoard(BOARD_SIZE);
+    }
   }
 
   function startAIGame() {
@@ -1092,7 +1574,8 @@
     const [first, second] = sideKeys(gt);
     const name = getPlayerName();
     state.gameType = gt;
-    state.rule = gt === 'xiangqi' ? 'standard' : els.aiRuleSelect.value;
+    state.rule = gt === 'caro' ? els.aiRuleSelect.value : 'standard';
+    if (gt === 'go') state.boardSize = Number(els.aiGoSizeSelect.value) === 13 ? 13 : 9;
     state.aiDifficulty = els.aiDifficultySelect.value;
     state.mySymbol = els.aiSideSelect.value === 'second' ? second : first;
     state.players = {
@@ -1105,20 +1588,19 @@
     renderBoard();
     renderHUD();
 
-    if (state.mySymbol === second) {
-      triggerAIMove();
-    }
+    if (state.mySymbol === second) triggerAIMove();
   }
 
   function startLocalGame() {
     const gt = state.lobbyGame;
     const [first, second] = sideKeys(gt);
     state.gameType = gt;
-    state.rule = gt === 'xiangqi' ? 'standard' : els.localRuleSelect.value;
+    state.rule = gt === 'caro' ? els.localRuleSelect.value : 'standard';
+    if (gt === 'go') state.boardSize = Number(els.localGoSizeSelect.value) === 13 ? 13 : 9;
     state.mySymbol = first;
     state.players = {
-      [first]: { name: gt === 'xiangqi' ? 'Bên Đỏ' : 'Người chơi X', score: 0 },
-      [second]: { name: gt === 'xiangqi' ? 'Bên Đen' : 'Người chơi O', score: 0 },
+      [first]: { name: `Bên ${sideLabel(first, gt)}`, score: 0 },
+      [second]: { name: `Bên ${sideLabel(second, gt)}`, score: 0 },
     };
     resetOfflineBoard();
     els.chatMessages.innerHTML = '';
@@ -1135,6 +1617,7 @@
     state.gameType = room.gameType || 'caro';
     state.roomCode = room.code;
     state.rule = room.rule;
+    state.boardSize = room.boardSize || 9;
     state.turnLimit = room.turnLimit;
     state.timeLeft = room.timeLeft;
     state.status = room.status;
@@ -1144,21 +1627,29 @@
     state.winner = room.winner;
     state.winLine = room.winLine || [];
     state.winReason = room.winReason;
-    state.captured = room.captured || { r: [], b: [] };
+    state.captured = room.captured || {};
     state.inCheck = room.inCheck || null;
+    state.chessMeta = room.chessMeta || null;
+    state.goCaptures = room.goCaptures || { b: 0, w: 0 };
+    state.goPrevHash = room.goPrevHash || null;
+    state.goPassCount = room.goPassCount || 0;
+    state.goScore = room.goScore || null;
     state.players = room.players;
     state.rematchVotes = room.rematchVotes || [];
     state.pendingUndo = room.pendingUndo || null;
-    state.xqSelected = null;
-    state.xqLegalTargets = [];
+    state.selected = null;
+    state.legalTargets = [];
 
     if (!isInitial) {
       if (state.moves.length > prevMoveCount) {
         const last = state.moves[state.moves.length - 1];
-        if (state.gameType === 'xiangqi') {
+        if (state.gameType === 'xiangqi' || state.gameType === 'chess') {
           if (state.inCheck) SFX.playCheck();
           else if (last.captured) SFX.playCapture();
-          else SFX.playStone(last.player === 'r');
+          else SFX.playStone(last.player === sideKeys()[0]);
+        } else if (state.gameType === 'go') {
+          if (last.capturedCount > 0) SFX.playCapture();
+          else if (!last.pass) SFX.playStone(last.player === 'b');
         } else {
           SFX.playStone(last.player === 'X');
         }
@@ -1182,16 +1673,23 @@
     }
     const frag = document.createDocumentFragment();
     list.forEach((r) => {
-      const isXQ = r.gameType === 'xiangqi';
+      const gt = r.gameType || 'caro';
       const row = document.createElement('div');
       row.className = 'room-row';
-      const gameTag = `<span class="game-tag ${isXQ ? 'xiangqi' : 'caro'}">${isXQ ? 'Cờ Tướng' : 'Cờ Caro'}</span>`;
-      const ruleText = isXQ ? 'Luật chuẩn' : r.rule === 'block2' ? 'Chặn 2 đầu' : 'Tự do';
+      const gameTag = `<span class="game-tag ${gt}">${gameDisplayName(gt)}</span>`;
+      const metaDetail =
+        gt === 'caro'
+          ? r.rule === 'block2'
+            ? 'Chặn 2 đầu'
+            : 'Tự do'
+          : gt === 'go'
+            ? `Bàn ${r.boardSize || 9}×${r.boardSize || 9}`
+            : 'Luật chuẩn';
       const timeText = r.turnLimit > 0 ? `${r.turnLimit}s/lượt` : 'Không giới hạn';
       row.innerHTML = `
         <div class="room-row-info">
           <span class="room-row-title">${gameTag} ${escapeHtml(r.hostName)} <span class="mono muted">#${r.code}</span></span>
-          <span class="room-row-meta">${ruleText} · ${timeText}</span>
+          <span class="room-row-meta">${metaDetail} · ${timeText}</span>
         </div>
         <button type="button" class="btn btn-primary btn-sm">Vào ngay</button>
       `;
@@ -1203,10 +1701,7 @@
   }
 
   function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   function joinRoomByCode(code) {
@@ -1240,39 +1735,25 @@
     socket.on('connect', () => {
       els.connectionDot.className = 'status-dot online';
       els.connectionText.textContent = 'Đã kết nối';
-
-      const params = new URLSearchParams(window.location.search);
-      const urlRoom = params.get('room');
-      if (urlRoom && !state.mode) {
-        joinRoomByCode(urlRoom);
-      }
+      const urlRoom = new URLSearchParams(window.location.search).get('room');
+      if (urlRoom && !state.mode) joinRoomByCode(urlRoom);
     });
-
     socket.on('disconnect', () => {
       els.connectionDot.className = 'status-dot offline';
       els.connectionText.textContent = 'Mất kết nối';
     });
-
     socket.on('serverStats', ({ online }) => {
       els.onlineCountPill.textContent = `${online} người trực tuyến`;
     });
-
-    socket.on('publicRooms', (list) => {
-      renderPublicRooms(list);
-    });
-
+    socket.on('publicRooms', (list) => renderPublicRooms(list));
     socket.on('roomState', (room) => {
-      if (state.mode === 'online') {
-        applyServerRoomState(room, false);
-      }
+      if (state.mode === 'online') applyServerRoomState(room, false);
     });
-
     socket.on('roleUpdated', ({ symbol }) => {
       state.mySymbol = symbol;
       renderBoard();
       renderHUD();
     });
-
     socket.on('timerTick', ({ timeLeft }) => {
       if (state.mode === 'online') {
         state.timeLeft = timeLeft;
@@ -1280,7 +1761,6 @@
         els.turnTimerPill.classList.toggle('warning', timeLeft <= 10);
       }
     });
-
     socket.on('quickMatchFound', ({ code, symbol, gameType, room }) => {
       state.quickMatching = false;
       els.quickMatchStatus.classList.add('hidden');
@@ -1292,26 +1772,19 @@
       updateUrlRoomParam(code);
       showToast('Đã tìm thấy đối thủ! Trận đấu bắt đầu.');
     });
-
     socket.on('chatMessage', (msg) => {
       appendChatMessage(msg);
       if (msg.symbol !== state.mySymbol) SFX.playChat();
     });
-
-    socket.on('systemMessage', ({ text }) => {
-      appendChatMessage({ system: true, text });
-    });
+    socket.on('systemMessage', ({ text }) => appendChatMessage({ system: true, text }));
   }
 
-  // ===== UI EVENT LISTENERS =====
-  els.switchCaro.addEventListener('click', () => {
-    if (state.mode) switchToLobby();
-    setLobbyGame('caro');
-  });
-
-  els.switchXiangqi.addEventListener('click', () => {
-    if (state.mode) switchToLobby();
-    setLobbyGame('xiangqi');
+  // ===== UI LISTENERS =====
+  els.switchBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (state.mode) switchToLobby();
+      setLobbyGame(btn.dataset.game);
+    });
   });
 
   els.playerNameInput.addEventListener('input', () => {
@@ -1325,7 +1798,6 @@
   els.btnRules.addEventListener('click', () => {
     if (typeof els.rulesDialog.showModal === 'function') els.rulesDialog.showModal();
   });
-
   els.btnCloseRules.addEventListener('click', () => els.rulesDialog.close());
   els.rulesDialog.addEventListener('click', (e) => {
     if (e.target === els.rulesDialog) els.rulesDialog.close();
@@ -1349,7 +1821,8 @@
       {
         gameType: gt,
         name: getPlayerName(),
-        rule: gt === 'xiangqi' ? 'standard' : els.createRuleSelect.value,
+        rule: gt === 'caro' ? els.createRuleSelect.value : 'standard',
+        boardSize: gt === 'go' ? Number(els.createGoSizeSelect.value) : null,
         turnLimit: Number(els.createTimerSelect.value),
         isPublic: els.createPublicCheck.checked,
       },
@@ -1393,7 +1866,8 @@
     socket.emit('quickMatch', {
       gameType: state.lobbyGame,
       name: getPlayerName(),
-      rule: state.lobbyGame === 'xiangqi' ? 'standard' : els.quickRuleSelect.value,
+      rule: state.lobbyGame === 'caro' ? els.quickRuleSelect.value : 'standard',
+      boardSize: state.lobbyGame === 'go' ? Number(els.quickGoSizeSelect.value) : null,
     });
   });
 
@@ -1407,7 +1881,6 @@
   els.btnStartAI.addEventListener('click', startAIGame);
   els.btnStartLocal.addEventListener('click', startLocalGame);
 
-  // Arena controls
   els.btnCopyCode.addEventListener('click', () => {
     if (!state.roomCode) return;
     navigator.clipboard.writeText(state.roomCode).then(() => {
@@ -1423,14 +1896,25 @@
     });
   });
 
+  els.btnGoPass.addEventListener('click', () => {
+    if (state.gameType !== 'go' || !canLocalUserMove()) return;
+    if (state.mode === 'online') {
+      socket.emit('passTurn');
+      return;
+    }
+    applyOfflineGoPass(state.turn);
+    if (state.mode === 'ai' && state.status === 'playing' && state.turn !== state.mySymbol) {
+      triggerAIMove();
+    }
+  });
+
   els.btnUndo.addEventListener('click', () => {
     if (state.mode === 'online') {
       socket.emit('requestUndo');
       showToast('Đã gửi yêu cầu đi lại cho đối thủ.');
       return;
     }
-
-    if (state.status !== 'playing' || state.moves.length === 0 || state.aiThinking) return;
+    if (state.status !== 'playing' || state.moves.length === 0 || state.aiThinking || state.animating) return;
 
     const steps = state.mode === 'ai' ? (state.moves.length >= 2 ? 2 : 1) : 1;
     for (let i = 0; i < steps; i++) {
@@ -1440,18 +1924,31 @@
         state.board[last.fromRow][last.fromCol] = last.piece;
         state.board[last.toRow][last.toCol] = last.captured || null;
         if (last.captured) state.captured[last.player].pop();
-        state.turn = last.player;
+      } else if (state.gameType === 'chess') {
+        state.board = last.prevSnapshot.board;
+        state.chessMeta = {
+          castling: last.prevSnapshot.castling,
+          enPassant: last.prevSnapshot.enPassant,
+        };
+        if (last.captured) state.captured[last.player].pop();
+      } else if (state.gameType === 'go') {
+        state.board = last.prevBoard;
+        state.goPrevHash = last.prevGoPrevHash;
+        state.goPassCount = last.prevPassCount;
+        state.goCaptures[last.player] -= last.capturedCount || 0;
       } else {
         state.board[last.row][last.col] = null;
-        state.turn = last.player;
       }
+      state.turn = last.player;
     }
     if (state.mode === 'ai') state.turn = state.mySymbol;
     if (state.gameType === 'xiangqi') {
       state.inCheck = XQ.isInCheck(state.board, state.turn) ? state.turn : null;
-      state.xqSelected = null;
-      state.xqLegalTargets = [];
+    } else if (state.gameType === 'chess') {
+      state.inCheck = CH.isInCheck(state.board, state.turn) ? state.turn : null;
     }
+    state.selected = null;
+    state.legalTargets = [];
     renderBoard();
     renderHUD();
   });
@@ -1486,9 +1983,7 @@
     renderBoard();
     renderHUD();
     const [, second] = sideKeys();
-    if (state.mode === 'ai' && state.mySymbol === second) {
-      triggerAIMove();
-    }
+    if (state.mode === 'ai' && state.mySymbol === second) triggerAIMove();
   }
 
   els.btnNewMatch.addEventListener('click', triggerNewMatch);
@@ -1518,5 +2013,6 @@
   loadSavedName();
   initCaroBoardDOM();
   initXiangqiBoardDOM();
+  initChessBoardDOM();
   setLobbyGame('caro');
 })();
