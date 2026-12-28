@@ -1,16 +1,15 @@
 (function () {
   const el = document.getElementById('bgMascot');
   if (!el) return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const img = el.querySelector('img');
   const SIZE_W = 84;
   const SIZE_H = 68;
 
-  let x = Math.max(24, Math.random() * (window.innerWidth - SIZE_W - 48));
-  let y = Math.max(72, Math.random() * (window.innerHeight - SIZE_H - 48));
-  let angle = Math.random() * Math.PI * 2;
-  let speed = 78; // px per second
+  let x = Math.min(Math.max(40, window.innerWidth * 0.12), Math.max(40, window.innerWidth - SIZE_W - 20));
+  let y = Math.min(Math.max(90, window.innerHeight * 0.25), Math.max(90, window.innerHeight - SIZE_H - 20));
+  let angle = 0.55 + Math.random() * 0.6;
+  let speed = 95; // px per second
   let targetAngle = angle;
   let nextTurnAt = performance.now() + 1800 + Math.random() * 2400;
   let lastTime = performance.now();

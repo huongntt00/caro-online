@@ -1926,7 +1926,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.bg-mascot-img),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
