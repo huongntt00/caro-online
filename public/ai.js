@@ -255,14 +255,70 @@
     }
   }
 
+  // VCF (Victory by Continuous Four) solver: finds forced winning sequences up to 14 plies!
+  function solveVCF(board, attacker, defender, rule, depth, deadline) {
+    if (depth <= 0 || performance.now() > deadline) return null;
+    const candidates = getCandidateMoves(board, 2);
+    const forcingMoves = [];
+
+    for (const [r, c] of candidates) {
+      const atkScore = evaluatePoint(board, r, c, attacker, rule, true);
+      if (atkScore >= 1000000) return { row: r, col: c }; // Immediate 5!
+      if (atkScore >= 100000) return { row: r, col: c }; // Unstoppable open-4!
+      if (atkScore >= 11000) forcingMoves.push({ r, c, atkScore }); // Closed-4 / broken-4
+    }
+
+    forcingMoves.sort((a, b) => b.atkScore - a.atkScore);
+    for (const m of forcingMoves.slice(0, 6)) {
+      if (performance.now() > deadline) return null;
+      board[m.r][m.c] = attacker;
+
+      // Find defender's forced reply (blocking attacker's immediate 5)
+      const defCands = getCandidateMoves(board, 2);
+      const mustBlocks = [];
+      let defWinsNow = false;
+      for (const [dr, dc] of defCands) {
+        if (evaluatePoint(board, dr, dc, defender, rule, false) >= 1000000) {
+          defWinsNow = true;
+          break;
+        }
+        if (evaluatePoint(board, dr, dc, attacker, rule, false) >= 1000000) {
+          mustBlocks.push([dr, dc]);
+        }
+      }
+
+      if (!defWinsNow) {
+        if (mustBlocks.length >= 2) {
+          // Double-4: defender cannot block both!
+          board[m.r][m.c] = null;
+          return { row: m.r, col: m.c };
+        }
+        if (mustBlocks.length === 1) {
+          const [br, bc] = mustBlocks[0];
+          board[br][bc] = defender;
+          const nextWin = solveVCF(board, attacker, defender, rule, depth - 2, deadline);
+          board[br][bc] = null;
+          if (nextWin) {
+            board[m.r][m.c] = null;
+            return { row: m.r, col: m.c };
+          }
+        }
+      }
+
+      board[m.r][m.c] = null;
+    }
+    return null;
+  }
+
   function computeBestMove(board, aiSymbol, difficulty = 'medium', rule = 'block2') {
     const oppSymbol = aiSymbol === 'X' ? 'O' : 'X';
     const candidates = getCandidateMoves(board, 2);
     if (candidates.length === 0) return null;
     if (candidates.length === 1) return { row: candidates[0][0], col: candidates[0][1] };
 
-    const isMaster = difficulty === 'master';
-    const ranked = scoreCandidates(board, candidates, aiSymbol, rule, isMaster ? 1.12 : 1.08, isMaster);
+    const isGod = difficulty === 'god';
+    const isMaster = difficulty === 'master' || isGod;
+    const ranked = scoreCandidates(board, candidates, aiSymbol, rule, isGod ? 1.15 : isMaster ? 1.12 : 1.08, isMaster);
 
     // 1. Immediate win
     for (const m of ranked) {
@@ -298,6 +354,12 @@
       }
     }
 
+    // GOD MODE: Run 12-ply VCF forced-win solver before general search!
+    if (isGod) {
+      const vcfWin = solveVCF(board, aiSymbol, oppSymbol, rule, 12, performance.now() + 450);
+      if (vcfWin) return vcfWin;
+    }
+
     if (difficulty === 'hard') {
       const topCandidates = ranked.slice(0, 10);
       const opts = { branchWidth: 8, includeGaps: false, tt: null, deadline: 0, aborted: false };
@@ -316,14 +378,16 @@
       return { row: bestMove.r, col: bestMove.c };
     }
 
-    // MASTER LEVEL: Iterative Deepening (depth 2 -> 3 -> 4) with Transposition Table & 650ms budget
-    const deadline = performance.now() + 650;
+    // MASTER / GOD LEVEL: Iterative Deepening with Transposition Table
+    const timeBudget = isGod ? 1500 : 650;
+    const maxDepth = isGod ? 6 : 4;
+    const deadline = performance.now() + timeBudget;
     const tt = new Map();
-    const rootCandidates = ranked.slice(0, 14);
+    const rootCandidates = ranked.slice(0, isGod ? 16 : 14);
     let bestOverall = rootCandidates[0];
 
-    for (let depth = 2; depth <= 4; depth++) {
-      const opts = { branchWidth: depth >= 4 ? 8 : 11, includeGaps: true, tt, deadline, aborted: false };
+    for (let depth = 2; depth <= maxDepth; depth++) {
+      const opts = { branchWidth: depth >= 4 ? 9 : 12, includeGaps: true, tt, deadline, aborted: false };
       let iterBest = rootCandidates[0];
       let iterBestVal = -Infinity;
       let alpha = -Infinity;

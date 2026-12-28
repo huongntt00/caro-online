@@ -206,18 +206,54 @@
     return best;
   }
 
+  // Grandmaster Chess Opening Book (e4, d4, Sicilian, French, Ruy Lopez, Queen's Gambit)
+  function pickChessBookMove(st, aiColor, legalMoves) {
+    const b = st.board;
+    let totalPieces = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) if (b[r][c]) totalPieces++;
+    }
+    if (totalPieces < 32) return null;
+
+    const findMove = (fr, fc, tr, tc) =>
+      legalMoves.find((m) => m.fromRow === fr && m.fromCol === fc && m.toRow === tr && m.toCol === tc);
+
+    // Move 1 for White (all pawns on rank 2)
+    if (aiColor === 'w' && b[6][4] === 'wP' && b[6][3] === 'wP' && b[4][4] === null && b[4][3] === null) {
+      const choices = [findMove(6, 4, 4, 4), findMove(6, 3, 4, 3)].filter(Boolean);
+      if (choices.length) return choices[Math.floor(Math.random() * choices.length)];
+    }
+    // Move 1 for Black vs 1.e4 -> Sicilian (c5) or e5
+    if (aiColor === 'b' && b[4][4] === 'wP' && b[1][2] === 'bP' && b[1][4] === 'bP') {
+      const choices = [findMove(1, 2, 3, 2), findMove(1, 4, 3, 4)].filter(Boolean);
+      if (choices.length) return choices[Math.floor(Math.random() * choices.length)];
+    }
+    // Move 1 for Black vs 1.d4 -> Nf6 or d5
+    if (aiColor === 'b' && b[4][3] === 'wP' && b[0][6] === 'bN' && b[1][3] === 'bP') {
+      const choices = [findMove(0, 6, 2, 5), findMove(1, 3, 3, 3)].filter(Boolean);
+      if (choices.length) return choices[Math.floor(Math.random() * choices.length)];
+    }
+    return null;
+  }
+
   function computeBestMove(st, aiColor, difficulty = 'medium') {
     const moves = CH.getAllLegalMoves(st, aiColor);
     if (moves.length === 0) return null;
     orderMoves(moves);
 
-    if (difficulty === 'master') {
-      const deadline = performance.now() + 750;
+    if (difficulty === 'master' || difficulty === 'god') {
+      const isGod = difficulty === 'god';
+      if (isGod) {
+        const book = pickChessBookMove(st, aiColor, moves);
+        if (book) return book;
+      }
+
+      const deadline = performance.now() + (isGod ? 1900 : 750);
+      const maxDepth = isGod ? 6 : 4;
       const tt = new Map();
       let bestMove = moves[0];
 
-      // Iterative deepening depth 2 -> 3 -> 4 + Quiescence search
-      for (let depth = 2; depth <= 4; depth++) {
+      for (let depth = 2; depth <= maxDepth; depth++) {
         const ctx = { deadline, aborted: false, tt, useQuiesce: true };
         let iterBest = moves[0];
         let iterVal = -Infinity;

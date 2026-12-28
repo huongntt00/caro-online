@@ -1068,6 +1068,7 @@
     if (diff === 'easy') return 'Dễ';
     if (diff === 'hard') return 'Khó';
     if (diff === 'master') return 'Đại Kiện Tướng';
+    if (diff === 'god') return 'Thần Thánh';
     return 'Trung bình';
   }
 
@@ -1500,7 +1501,51 @@
     renderHUD();
   }
 
-  // ===== AI MOVE DISPATCHER =====
+  // ===== AI MOVE DISPATCHER (Background Web Worker for Master / God so UI stays 60fps!) =====
+  let aiWorker = null;
+  let aiReqCounter = 0;
+
+  function computeAIMoveAsync(payload) {
+    const useWorker =
+      (payload.difficulty === 'master' || payload.difficulty === 'god') &&
+      typeof Worker === 'function';
+
+    if (useWorker) {
+      try {
+        if (!aiWorker) aiWorker = new Worker('/aiWorker.js?v=1');
+        return new Promise((resolve) => {
+          const reqId = ++aiReqCounter;
+          const handler = (e) => {
+            if (!e.data || e.data.reqId !== reqId) return;
+            aiWorker.removeEventListener('message', handler);
+            resolve(e.data.move || null);
+          };
+          aiWorker.addEventListener('message', handler);
+          aiWorker.postMessage({ reqId, ...payload });
+        });
+      } catch (_e) {
+        // Fallback to main thread below
+      }
+    }
+
+    return Promise.resolve().then(() => {
+      if (payload.gameType === 'xiangqi') {
+        return XiangqiAI.computeBestMove(payload.board, payload.aiSymbol, payload.difficulty);
+      }
+      if (payload.gameType === 'chess') {
+        return ChessAI.computeBestMove(
+          { board: payload.board, ...(payload.chessMeta || {}) },
+          payload.aiSymbol,
+          payload.difficulty
+        );
+      }
+      if (payload.gameType === 'go') {
+        return GoAI.computeBestMove(payload.board, payload.aiSymbol, payload.difficulty, payload.goPrevHash);
+      }
+      return CaroAI.computeBestMove(payload.board, payload.aiSymbol, payload.difficulty, payload.rule);
+    });
+  }
+
   function triggerAIMove() {
     state.aiThinking = true;
     renderBoard();
@@ -1508,7 +1553,9 @@
 
     const [first, second] = sideKeys();
     const aiSymbol = state.mySymbol === first ? second : first;
-    const thinkDelay = state.gameType === 'caro' ? 260 : 580;
+    const thinkDelay = state.gameType === 'caro' ? 220 : 420;
+    const expectedGameType = state.gameType;
+    const expectedMoveCount = state.moves.length;
 
     setTimeout(() => {
       if (state.mode !== 'ai' || state.status !== 'playing') {
@@ -1516,110 +1563,126 @@
         return;
       }
 
-      if (state.gameType === 'xiangqi') {
-        const move = XiangqiAI.computeBestMove(state.board, aiSymbol, state.aiDifficulty);
-        if (!move) {
+      const boardCopy = state.board.map((r) => r.slice());
+      computeAIMoveAsync({
+        gameType: state.gameType,
+        board: boardCopy,
+        chessMeta: state.chessMeta,
+        aiSymbol,
+        difficulty: state.aiDifficulty,
+        rule: state.rule,
+        goPrevHash: state.goPrevHash,
+      }).then((move) => {
+        if (
+          state.mode !== 'ai' ||
+          state.status !== 'playing' ||
+          state.gameType !== expectedGameType ||
+          state.moves.length !== expectedMoveCount
+        ) {
           state.aiThinking = false;
-          renderHUD();
           return;
         }
-        state.aiPicked = [move.fromRow, move.fromCol];
-        state.animating = true;
-        renderXiangqiBoard();
 
-        setTimeout(() => {
-          if (state.mode !== 'ai' || state.status !== 'playing') {
-            state.aiPicked = null;
-            state.animating = false;
+        if (state.gameType === 'xiangqi') {
+          if (!move) {
             state.aiThinking = false;
+            renderHUD();
             return;
           }
-          const piece = state.board[move.fromRow][move.fromCol];
-          const info = XQ.PIECE_LABELS[piece];
-          const colorCls = piece[0] === 'r' ? 'red' : 'black';
-          const fView = xqBoardToView(move.fromRow, move.fromCol);
-          const tView = xqBoardToView(move.toRow, move.toCol);
-          state.aiPicked = null;
-          animateBoardSlide(
-            els.xqBoardInner,
-            XQ.ROWS,
-            XQ.COLS,
-            fView,
-            tView,
-            xqCellNodes[fView[0]]?.[fView[1]],
-            `<div class="xq-piece ${colorCls}"><span class="xq-piece-han">${info.han}</span><span class="xq-piece-vi">${info.vi}</span></div>`,
-            'xq-moving-piece',
-            420,
-            () => {
+          state.aiPicked = [move.fromRow, move.fromCol];
+          state.animating = true;
+          renderXiangqiBoard();
+
+          setTimeout(() => {
+            if (state.mode !== 'ai' || state.status !== 'playing') {
+              state.aiPicked = null;
               state.animating = false;
               state.aiThinking = false;
-              if (state.mode === 'ai' && state.status === 'playing') {
-                applyOfflineXiangqiMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
-              }
+              return;
             }
-          );
-        }, 320);
-        return;
-      }
-
-      if (state.gameType === 'chess') {
-        const st = { board: state.board, ...state.chessMeta };
-        const move = ChessAI.computeBestMove(st, aiSymbol, state.aiDifficulty);
-        if (!move) {
-          state.aiThinking = false;
-          renderHUD();
+            const piece = state.board[move.fromRow][move.fromCol];
+            const info = XQ.PIECE_LABELS[piece];
+            const colorCls = piece[0] === 'r' ? 'red' : 'black';
+            const fView = xqBoardToView(move.fromRow, move.fromCol);
+            const tView = xqBoardToView(move.toRow, move.toCol);
+            state.aiPicked = null;
+            animateBoardSlide(
+              els.xqBoardInner,
+              XQ.ROWS,
+              XQ.COLS,
+              fView,
+              tView,
+              xqCellNodes[fView[0]]?.[fView[1]],
+              `<div class="xq-piece ${colorCls}"><span class="xq-piece-han">${info.han}</span><span class="xq-piece-vi">${info.vi}</span></div>`,
+              'xq-moving-piece',
+              420,
+              () => {
+                state.animating = false;
+                state.aiThinking = false;
+                if (state.mode === 'ai' && state.status === 'playing') {
+                  applyOfflineXiangqiMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
+                }
+              }
+            );
+          }, 300);
           return;
         }
-        state.aiPicked = [move.fromRow, move.fromCol];
-        state.animating = true;
-        renderChessBoard();
 
-        setTimeout(() => {
-          if (state.mode !== 'ai' || state.status !== 'playing') {
-            state.aiPicked = null;
-            state.animating = false;
+        if (state.gameType === 'chess') {
+          if (!move) {
             state.aiThinking = false;
+            renderHUD();
             return;
           }
-          const piece = state.board[move.fromRow][move.fromCol];
-          const info = CH.PIECE_INFO[piece];
-          const fView = chessBoardToView(move.fromRow, move.fromCol);
-          const tView = chessBoardToView(move.toRow, move.toCol);
-          state.aiPicked = null;
-          animateBoardSlide(
-            els.chessBoardInner,
-            CH.SIZE,
-            CH.SIZE,
-            fView,
-            tView,
-            chessCellNodes[fView[0]]?.[fView[1]],
-            `<img class="chess-piece-img" src="/assets/chess/${piece}.png?v=3" alt="${info?.vi || piece}" draggable="false" />`,
-            'chess-moving-piece',
-            400,
-            () => {
+          state.aiPicked = [move.fromRow, move.fromCol];
+          state.animating = true;
+          renderChessBoard();
+
+          setTimeout(() => {
+            if (state.mode !== 'ai' || state.status !== 'playing') {
+              state.aiPicked = null;
               state.animating = false;
               state.aiThinking = false;
-              if (state.mode === 'ai' && state.status === 'playing') {
-                applyOfflineChessMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
-              }
+              return;
             }
-          );
-        }, 300);
-        return;
-      }
+            const piece = state.board[move.fromRow][move.fromCol];
+            const info = CH.PIECE_INFO[piece];
+            const fView = chessBoardToView(move.fromRow, move.fromCol);
+            const tView = chessBoardToView(move.toRow, move.toCol);
+            state.aiPicked = null;
+            animateBoardSlide(
+              els.chessBoardInner,
+              CH.SIZE,
+              CH.SIZE,
+              fView,
+              tView,
+              chessCellNodes[fView[0]]?.[fView[1]],
+              `<img class="chess-piece-img" src="/assets/chess/${piece}.png?v=3" alt="${info?.vi || piece}" draggable="false" />`,
+              'chess-moving-piece',
+              400,
+              () => {
+                state.animating = false;
+                state.aiThinking = false;
+                if (state.mode === 'ai' && state.status === 'playing') {
+                  applyOfflineChessMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
+                }
+              }
+            );
+          }, 280);
+          return;
+        }
 
-      if (state.gameType === 'go') {
-        const move = GoAI.computeBestMove(state.board, aiSymbol, state.aiDifficulty, state.goPrevHash);
+        if (state.gameType === 'go') {
+          state.aiThinking = false;
+          if (!move || move.pass) applyOfflineGoPass(aiSymbol);
+          else applyOfflineGoMove(move.row, move.col, aiSymbol);
+          return;
+        }
+
+        // Caro
         state.aiThinking = false;
-        if (!move || move.pass) applyOfflineGoPass(aiSymbol);
-        else applyOfflineGoMove(move.row, move.col, aiSymbol);
-        return;
-      }
-
-      // Caro
-      const move = CaroAI.computeBestMove(state.board, aiSymbol, state.aiDifficulty, state.rule);
-      state.aiThinking = false;
-      if (move) applyOfflineCaroMove(move.row, move.col, aiSymbol);
+        if (move) applyOfflineCaroMove(move.row, move.col, aiSymbol);
+      });
     }, thinkDelay);
   }
 

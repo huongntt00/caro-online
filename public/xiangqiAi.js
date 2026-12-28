@@ -202,18 +202,64 @@
     return best;
   }
 
+  // Classic Xiangqi Opening Book (Pháo Đầu, Bình Phong Mã, Phi Tượng)
+  function pickOpeningBookMove(board, aiColor, legalMoves) {
+    // Count total pieces — only use book in early opening (all 32 pieces intact)
+    let count = 0;
+    for (let r = 0; r < XQ.ROWS; r++) {
+      for (let c = 0; c < XQ.COLS; c++) if (board[r][c]) count++;
+    }
+    if (count < 32) return null;
+
+    const preferred =
+      aiColor === 'r'
+        ? [
+            [7, 7, 7, 4], // Pháo đầu (C2=5)
+            [7, 1, 7, 4], // Pháo đầu (C8=5)
+            [9, 7, 7, 6], // Khởi Mã (H2+3)
+            [9, 2, 7, 4], // Phi Tượng (E7+5)
+          ]
+        : [
+            [0, 7, 2, 6], // Bình Phong Mã (H8+7)
+            [0, 1, 2, 2], // Bình Phong Mã (H2+3)
+            [2, 7, 2, 4], // Thuận Pháo (C8=5)
+            [2, 1, 2, 4], // Pháo Đầu (C2=5)
+          ];
+
+    // Check if our side hasn't moved any major piece yet
+    const validBook = preferred
+      .map(([fr, fc, tr, tc]) =>
+        legalMoves.find((m) => m.fromRow === fr && m.fromCol === fc && m.toRow === tr && m.toCol === tc)
+      )
+      .filter(Boolean);
+
+    // Only apply on first 1-2 moves (when both cannons or both horses still on home squares)
+    const homeRow = aiColor === 'r' ? 9 : 0;
+    const bothHorsesHome = board[homeRow][1] === aiColor + 'H' && board[homeRow][7] === aiColor + 'H';
+    if (bothHorsesHome && validBook.length > 0) {
+      return validBook[Math.floor(Math.random() * Math.min(2, validBook.length))];
+    }
+    return null;
+  }
+
   function computeBestMove(board, aiColor, difficulty = 'medium') {
     const moves = XQ.getAllLegalMoves(board, aiColor);
     if (moves.length === 0) return null;
     orderMoves(moves);
 
-    if (difficulty === 'master') {
-      const deadline = performance.now() + 750;
+    if (difficulty === 'master' || difficulty === 'god') {
+      const isGod = difficulty === 'god';
+      if (isGod) {
+        const bookMove = pickOpeningBookMove(board, aiColor, moves);
+        if (bookMove) return bookMove;
+      }
+
+      const deadline = performance.now() + (isGod ? 1900 : 750);
+      const maxDepth = isGod ? 6 : 4;
       const tt = new Map();
       let bestMove = moves[0];
 
-      // Iterative deepening depth 2 -> 3 -> 4 with quiescence search
-      for (let depth = 2; depth <= 4; depth++) {
+      for (let depth = 2; depth <= maxDepth; depth++) {
         const ctx = { deadline, aborted: false, tt, useQuiesce: true };
         let iterBest = moves[0];
         let iterVal = -Infinity;
@@ -231,7 +277,7 @@
             iterBest = m;
           }
           if (val > alpha) alpha = val;
-          if (val >= 85000) break; // Checkmate found
+          if (val >= 85000) break;
         }
 
         if (!ctx.aborted) {

@@ -126,6 +126,39 @@
     return candidates;
   }
 
+  // Fast tactical Monte Carlo playout for Go God-mode MCTS
+  function runPlayout(startBoard, startColor, aiColor, maxPlies) {
+    let b = GO.cloneBoard(startBoard);
+    let turn = startColor;
+    let prevHash = null;
+    let passes = 0;
+    const size = b.length;
+
+    for (let ply = 0; ply < maxPlies && passes < 2; ply++) {
+      let played = false;
+      // Sample up to 14 random empty intersections, preferring non-eye legal moves
+      for (let tries = 0; tries < 14; tries++) {
+        const r = Math.floor(Math.random() * size);
+        const c = Math.floor(Math.random() * size);
+        if (b[r][c] !== null || isOwnEye(b, r, c, turn)) continue;
+        const curH = GO.boardHash(b);
+        const res = GO.tryPlayMove(b, r, c, turn, prevHash);
+        if (res.ok) {
+          b = res.board;
+          prevHash = curH;
+          passes = 0;
+          played = true;
+          break;
+        }
+      }
+      if (!played) passes++;
+      turn = GO.opponentOf(turn);
+    }
+
+    const area = GO.computeAreaScore(b);
+    return area.winner === aiColor ? 1 : 0;
+  }
+
   function computeBestMove(board, aiColor, difficulty = 'medium', prevHash = null) {
     const candidates = getScoredCandidates(board, aiColor, difficulty, prevHash);
     if (candidates.length === 0) return { pass: true };
@@ -134,6 +167,42 @@
     if (difficulty === 'easy') {
       const pool = candidates.slice(0, Math.min(5, candidates.length));
       return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    if (difficulty === 'god') {
+      // MCTS + UCB1 over top 14 tactical candidates (1.6s budget in Web Worker)
+      const deadline = performance.now() + 1600;
+      const opp = GO.opponentOf(aiColor);
+      const top = candidates.slice(0, 14).map((c) => ({
+        cand: c,
+        visits: 0,
+        wins: 0,
+        prior: Math.max(0.1, (c.score + 60) / 200),
+      }));
+      let totalVisits = 0;
+      const playoutLen = board.length === 9 ? 36 : 48;
+
+      while (performance.now() < deadline) {
+        let bestNode = top[0];
+        let bestUcb = -Infinity;
+        for (const node of top) {
+          const ucb =
+            node.visits === 0
+              ? 1000 + node.prior
+              : node.wins / node.visits + 1.15 * Math.sqrt(Math.log(totalVisits + 1) / node.visits) + node.prior * 0.08;
+          if (ucb > bestUcb) {
+            bestUcb = ucb;
+            bestNode = node;
+          }
+        }
+        const win = runPlayout(bestNode.cand.nextBoard, opp, aiColor, playoutLen);
+        bestNode.visits += 1;
+        bestNode.wins += win;
+        totalVisits += 1;
+      }
+
+      top.sort((a, b) => b.visits - a.visits || b.wins / Math.max(1, b.visits) - a.wins / Math.max(1, a.visits));
+      return top[0].cand;
     }
 
     if (difficulty === 'master') {
