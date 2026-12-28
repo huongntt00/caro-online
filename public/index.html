@@ -548,15 +548,19 @@
         </div>
         <div class="topup-memo-row">
           <div>
-            <div class="muted small">Nội dung chuyển khoản:</div>
-            <strong class="mono topup-memo-code" id="topupMemoText">CONGTUA 10K</strong>
+            <div class="muted small">Mã chuyển khoản riêng của đơn này:</div>
+            <strong class="mono topup-memo-code" id="topupMemoText">Đang tạo mã...</strong>
           </div>
           <button type="button" class="btn btn-outline btn-sm" id="btnCopyMemo">Sao chép</button>
         </div>
         <div class="topup-qr-slot" id="topupQrSlot">
-          <img src="/assets/qr-pay.png" alt="Mã QR chuyển khoản" class="topup-qr-img hidden" id="topupQrImg" />
+          <img src="" alt="Mã QR chuyển khoản VietQR" class="topup-qr-img hidden" id="topupQrImg" />
+          <div class="topup-status-bar hidden" id="topupWaitingBar">
+            <span class="pulse-dot"></span>
+            <span id="topupWaitingText">Đang chờ ngân hàng xác nhận tự động (3–10 giây sau khi chuyển)...</span>
+          </div>
           <p class="muted small" id="topupQrHint" style="margin:0;">
-            Chuyển khoản theo gói đã chọn kèm đúng nội dung trên, sau đó liên hệ Admin <strong>CôngTúaOnline</strong> để nhận mã nạp Xu ngay lập tức.
+            Quét mã QR bằng app ngân hàng — số tiền và mã giao dịch đã được điền sẵn tự động.
           </p>
         </div>
       </div>
@@ -611,7 +615,7 @@
   <script src="/chessAi.js"></script>
   <script src="/goAi.js"></script>
   <script src="/mascot.js?v=5"></script>
-  <script src="/eggGame.js?v=5"></script>
+  <script src="/eggGame.js?v=6"></script>
   <script src="/app.js?v=7"></script>
 </body>
 </html>

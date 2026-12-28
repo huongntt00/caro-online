@@ -461,34 +461,68 @@
     const topupMemoText = document.getElementById('topupMemoText');
     const btnCopyMemo = document.getElementById('btnCopyMemo');
     const topupQrImg = document.getElementById('topupQrImg');
+    const topupQrHint = document.getElementById('topupQrHint');
+    const topupWaitingBar = document.getElementById('topupWaitingBar');
+    const topupWaitingText = document.getElementById('topupWaitingText');
     const redeemForm = document.getElementById('redeemForm');
     const redeemCodeInput = document.getElementById('redeemCodeInput');
     const redeemFeedback = document.getElementById('redeemFeedback');
 
     let selectedPkg = { id: '10k', xu: 1000, price: '10.000đ' };
+    let activeOrderCode = null;
 
-    function updateTopupUI() {
-      const playerName =
-        (document.getElementById('userDisplayName')?.textContent || 'PLAYER').replace(/\s+/g, '');
+    function requestDynamicOrder() {
       if (topupSummaryText) {
         topupSummaryText.textContent = `${selectedPkg.xu.toLocaleString('vi-VN')} Xu — ${selectedPkg.price}`;
       }
-      if (topupMemoText) {
-        topupMemoText.textContent = `CONGTUA ${playerName} ${selectedPkg.id.toUpperCase()}`;
+      if (!socketRef || !socketRef.connected) {
+        if (topupMemoText) topupMemoText.textContent = 'Chưa kết nối server';
+        return;
       }
+      if (topupMemoText) topupMemoText.textContent = 'Đang tạo mã...';
+      socketRef.emit('createTopupOrder', { pkgId: selectedPkg.id }, (res) => {
+        if (!res || !res.ok) return;
+        activeOrderCode = res.orderCode;
+        if (topupMemoText) topupMemoText.textContent = res.orderCode;
+        if (res.configured && res.qrUrl && topupQrImg) {
+          topupQrImg.src = res.qrUrl;
+          topupQrImg.classList.remove('hidden');
+          if (topupWaitingBar) topupWaitingBar.classList.remove('hidden');
+          if (topupWaitingText) {
+            topupWaitingText.textContent = `Đang chờ xác nhận chuyển khoản mã ${res.orderCode} (3–10 giây sau khi chuyển)...`;
+          }
+          if (topupQrHint) {
+            topupQrHint.textContent = `Ngân hàng ${res.bankId} · STK ${res.bankAccount}${res.bankAccountName ? ` · ${res.bankAccountName}` : ''}`;
+          }
+        } else {
+          if (topupQrImg) topupQrImg.classList.add('hidden');
+          if (topupWaitingBar) topupWaitingBar.classList.add('hidden');
+          if (topupQrHint) {
+            topupQrHint.textContent =
+              'Admin chưa cấu hình BANK_ID & BANK_ACCOUNT trên Render Environment. Hãy cấu hình để hiện mã QR VietQR tự động.';
+          }
+        }
+      });
     }
 
     function openTopup() {
-      updateTopupUI();
       if (redeemFeedback) redeemFeedback.classList.add('hidden');
       if (topupDialog && typeof topupDialog.showModal === 'function') {
         topupDialog.showModal();
       }
+      requestDynamicOrder();
     }
 
-    if (topupQrImg) {
-      topupQrImg.addEventListener('load', () => topupQrImg.classList.remove('hidden'));
-      topupQrImg.addEventListener('error', () => topupQrImg.classList.add('hidden'));
+    if (socketRef) {
+      socketRef.on('topupPaid', ({ orderCode, xu }) => {
+        adjustCoins(xu);
+        if (root.CaroAudio) root.CaroAudio.playWin();
+        toastFn(`🎉 Thanh toán đơn ${orderCode} thành công! Đã cộng +${Number(xu).toLocaleString('vi-VN')} Xu!`);
+        if (activeOrderCode === orderCode && topupDialog && topupDialog.open) {
+          topupDialog.close();
+        }
+        activeOrderCode = null;
+      });
     }
 
     if (btnOpenTopup) btnOpenTopup.addEventListener('click', openTopup);
@@ -509,7 +543,7 @@
           xu: Number(btn.dataset.xu),
           price: btn.dataset.price,
         };
-        updateTopupUI();
+        requestDynamicOrder();
       });
     });
 

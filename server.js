@@ -20,8 +20,90 @@ const io = new Server(server, {
   cors: { origin: '*' },
 });
 
+app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/shared', express.static(path.join(__dirname, 'shared')));
+
+// Dynamic VietQR + SePay Webhook Top-up Store
+const TOPUP_PACKAGES = {
+  '10k': { amount: 10000, xu: 1000 },
+  '20k': { amount: 20000, xu: 2500 },
+};
+const pendingTopups = new Map(); // orderCode -> { orderCode, clientId, amount, xu, status, createdAt }
+
+function generateTopupCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 6; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  const code = `CT${suffix}`;
+  return pendingTopups.has(code) ? generateTopupCode() : code;
+}
+
+function pruneOldTopups() {
+  const cutoff = Date.now() - 30 * 60 * 1000;
+  for (const [code, order] of pendingTopups.entries()) {
+    if (order.createdAt < cutoff) pendingTopups.delete(code);
+  }
+}
+
+app.post('/api/payment/webhook', (req, res) => {
+  const expectedKey = (process.env.SEPAY_API_KEY || '').trim();
+  if (expectedKey) {
+    const authHeader = String(req.headers.authorization || '').trim();
+    const altKey = String(req.headers['x-api-key'] || '').trim();
+    const extracted = authHeader.replace(/^(Apikey|Bearer)\s+/i, '').trim() || altKey;
+    if (extracted !== expectedKey) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+  }
+
+  const body = req.body || {};
+  const transferType = String(body.transferType || 'in').toLowerCase();
+  if (transferType !== 'in') {
+    return res.status(200).json({ success: true, ignored: 'outgoing_transfer' });
+  }
+
+  const amount = Number(body.transferAmount || body.amount || 0);
+  const rawText = `${body.code || ''} ${body.content || ''} ${body.description || ''}`.toUpperCase();
+  const match = rawText.match(/CT[A-Z0-9]{6}/);
+
+  if (!match) {
+    return res.status(200).json({ success: true, ignored: 'no_order_code' });
+  }
+
+  const orderCode = match[0];
+  const order = pendingTopups.get(orderCode);
+  if (!order) {
+    return res.status(200).json({ success: true, ignored: 'order_not_found' });
+  }
+  if (order.status === 'paid') {
+    return res.status(200).json({ success: true, alreadyPaid: true });
+  }
+  if (amount < order.amount) {
+    return res.status(200).json({ success: true, ignored: 'insufficient_amount' });
+  }
+
+  order.status = 'paid';
+  order.paidAt = Date.now();
+
+  const prof = clientProfiles.get(order.clientId);
+  if (prof) {
+    for (const sid of prof.sockets) {
+      const s = io.sockets.sockets.get(sid);
+      if (s) {
+        s.emit('topupPaid', {
+          orderCode: order.orderCode,
+          xu: order.xu,
+          amount: order.amount,
+        });
+      }
+    }
+  }
+
+  return res.status(200).json({ success: true, credited: true, orderCode, xu: order.xu });
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -426,6 +508,49 @@ io.on('connection', (socket) => {
   broadcastRarePets();
   broadcastStats();
   broadcastPublicRooms();
+
+  socket.on('createTopupOrder', ({ pkgId } = {}, ack) => {
+    pruneOldTopups();
+    const pkg = TOPUP_PACKAGES[pkgId];
+    if (!pkg) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Gói nạp không hợp lệ.' });
+      return;
+    }
+
+    const bankId = (process.env.BANK_ID || '').trim();
+    const bankAccount = (process.env.BANK_ACCOUNT || '').trim();
+    const bankAccountName = (process.env.BANK_ACCOUNT_NAME || '').trim();
+    const configured = Boolean(bankId && bankAccount);
+
+    const orderCode = generateTopupCode();
+    pendingTopups.set(orderCode, {
+      orderCode,
+      clientId,
+      pkgId,
+      amount: pkg.amount,
+      xu: pkg.xu,
+      status: 'pending',
+      createdAt: Date.now(),
+    });
+
+    const qrUrl = configured
+      ? `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(bankAccount)}-compact2.png?amount=${pkg.amount}&addInfo=${encodeURIComponent(orderCode)}${bankAccountName ? `&accountName=${encodeURIComponent(bankAccountName)}` : ''}`
+      : '';
+
+    if (typeof ack === 'function') {
+      ack({
+        ok: true,
+        configured,
+        orderCode,
+        amount: pkg.amount,
+        xu: pkg.xu,
+        qrUrl,
+        bankId,
+        bankAccount,
+        bankAccountName,
+      });
+    }
+  });
 
   socket.on('equipRarePet', (pet) => {
     const prof = clientProfiles.get(clientId);

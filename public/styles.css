@@ -421,11 +421,27 @@ body {
 }
 
 .topup-qr-img {
-  max-width: 210px;
+  max-width: 230px;
   width: 100%;
   border-radius: 10px;
-  margin: 0 auto 6px;
+  margin: 0 auto 8px;
   display: block;
+  background: #ffffff;
+  padding: 6px;
+}
+
+.topup-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-sm);
+  background: rgba(34, 197, 139, 0.12);
+  border: 1px solid rgba(34, 197, 139, 0.35);
+  color: #a7f3d0;
+  font-size: 0.8rem;
 }
 
 .redeem-form {
