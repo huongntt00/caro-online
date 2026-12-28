@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: caro-online
+    name: congtuaonline
     runtime: node
     plan: free
     buildCommand: npm install
