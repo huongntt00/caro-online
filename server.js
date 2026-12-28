@@ -15,6 +15,7 @@ const {
 const XQ = require('./shared/xiangqiLogic');
 const CH = require('./shared/chessLogic');
 const GO = require('./shared/goLogic');
+const KD = require('./shared/kingdomData');
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -31,6 +32,7 @@ app.use('/shared', express.static(path.join(__dirname, 'shared')));
 // Supports permanent PostgreSQL via DATABASE_URL (Neon / Supabase / Render Postgres) with local JSON fallback.
 const DATA_DIR = path.join(__dirname, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const KINGDOM_FILE = path.join(DATA_DIR, 'kingdom.json');
 const SESSION_SECRET = process.env.SESSION_SECRET || 'congtuaonline_session_secret_v1';
 const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
 
@@ -144,6 +146,354 @@ async function initUserStore() {
     loadUsersFromDisk();
     dbMode = 'file';
   }
+}
+
+// ===== VƯƠNG QUỐC VÔ TRI (KINGDOM ENGINE & PERSISTENCE) =====
+const kingdomState = {
+  seats: {}, // seatId -> { clientId, name, animal, since, shieldedUntil }
+  citizens: {}, // clientId -> { clientId, name, animal, role, merit, prestige, spouseId, spouseName, parentId, parentName, childrenIds, lastPatrolAt, lastTriviaAt, lastTributeAt, lastSalaryDate }
+  chronicle: [
+    {
+      text: '🏯 Vương Quốc Vô Tri khai mở! Ngai vàng Hoàng Đế và 29 ghế Hoàng Tộc / Quân Thần đang chờ anh hùng tranh đoạt.',
+      type: 'royal',
+      ts: Date.now(),
+    },
+  ],
+  chat: [],
+  decree: null,
+};
+
+const pendingKingdomChallenges = new Map(); // challengeId -> challenge obj
+const pendingMarriageProposals = new Map(); // proposalId -> proposal obj
+let kingdomSaveTimer = null;
+
+function vnTodayKey() {
+  const now = new Date(Date.now() + 7 * 3600 * 1000);
+  return now.toISOString().slice(0, 10);
+}
+
+function loadKingdomFromDisk() {
+  try {
+    if (!fs.existsSync(KINGDOM_FILE)) return;
+    const data = JSON.parse(fs.readFileSync(KINGDOM_FILE, 'utf8'));
+    if (data && typeof data === 'object') {
+      if (data.seats) kingdomState.seats = data.seats;
+      if (data.citizens) kingdomState.citizens = data.citizens;
+      if (Array.isArray(data.chronicle) && data.chronicle.length) kingdomState.chronicle = data.chronicle;
+      if (Array.isArray(data.chat)) kingdomState.chat = data.chat;
+      if (data.decree !== undefined) kingdomState.decree = data.decree;
+    }
+  } catch (err) {
+    console.error('Failed to load kingdom.json:', err.message);
+  }
+}
+
+function schedulePersistKingdom() {
+  if (kingdomSaveTimer) return;
+  kingdomSaveTimer = setTimeout(async () => {
+    kingdomSaveTimer = null;
+    if (pgPool && dbMode === 'postgres') {
+      try {
+        await pgPool.query(
+          `INSERT INTO kingdom_state (id, payload, updated_at)
+           VALUES ('main', $1::jsonb, $2)
+           ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
+          [JSON.stringify(kingdomState), Date.now()]
+        );
+      } catch (err) {
+        console.error('PostgreSQL persistKingdom error:', err.message);
+      }
+      return;
+    }
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const tmp = `${KINGDOM_FILE}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(kingdomState, null, 2), 'utf8');
+      fs.renameSync(tmp, KINGDOM_FILE);
+    } catch (err) {
+      console.error('Failed to save kingdom.json:', err.message);
+    }
+  }, 500);
+}
+
+async function initKingdomStore() {
+  if (pgPool && dbMode === 'postgres') {
+    try {
+      await pgPool.query(`
+        CREATE TABLE IF NOT EXISTS kingdom_state (
+          id TEXT PRIMARY KEY,
+          payload JSONB NOT NULL,
+          updated_at BIGINT NOT NULL
+        )
+      `);
+      const res = await pgPool.query(`SELECT payload FROM kingdom_state WHERE id = 'main'`);
+      if (res.rows.length > 0 && res.rows[0].payload) {
+        const data = res.rows[0].payload;
+        if (data.seats) kingdomState.seats = data.seats;
+        if (data.citizens) kingdomState.citizens = data.citizens;
+        if (Array.isArray(data.chronicle) && data.chronicle.length) kingdomState.chronicle = data.chronicle;
+        if (Array.isArray(data.chat)) kingdomState.chat = data.chat;
+        if (data.decree !== undefined) kingdomState.decree = data.decree;
+        console.log(`Kingdom loaded from PostgreSQL (${Object.keys(kingdomState.seats).length} occupied seats).`);
+        return;
+      }
+    } catch (err) {
+      console.error('PostgreSQL initKingdomStore error:', err.message);
+    }
+  }
+  loadKingdomFromDisk();
+}
+
+function addChronicle(text, type = 'normal') {
+  kingdomState.chronicle.unshift({ text, type, ts: Date.now() });
+  if (kingdomState.chronicle.length > 40) kingdomState.chronicle.length = 40;
+  schedulePersistKingdom();
+}
+
+function getOrCreateCitizen(clientId, name, animal) {
+  let c = kingdomState.citizens[clientId];
+  if (!c) {
+    c = {
+      clientId,
+      name: sanitizeName(name, 'Thường Dân'),
+      animal: String(animal || '🐾').slice(0, 8),
+      role: 'commoner',
+      merit: 0,
+      prestige: 0,
+      spouseId: null,
+      spouseName: null,
+      parentId: null,
+      parentName: null,
+      childrenIds: [],
+      lastPatrolAt: 0,
+      lastTriviaAt: 0,
+      lastTributeAt: 0,
+      lastSalaryDate: '',
+    };
+    kingdomState.citizens[clientId] = c;
+    schedulePersistKingdom();
+  } else {
+    if (name) c.name = sanitizeName(name, c.name);
+    if (animal) c.animal = String(animal).slice(0, 8);
+  }
+  return c;
+}
+
+function getCitizenRankInfo(citizen) {
+  if (!citizen) {
+    return { title: 'Thường Dân', icon: '🧑‍🌾', tier: 0, dailyXu: 10, seatId: null };
+  }
+  const seat = KD.getSeatById(citizen.role);
+  if (seat && kingdomState.seats[seat.id]?.clientId === citizen.clientId) {
+    return {
+      title: seat.name,
+      icon: seat.icon,
+      tier: seat.tier,
+      dailyXu: seat.dailyXu,
+      seatId: seat.id,
+    };
+  }
+  if (citizen.spouseId) {
+    const sp = kingdomState.citizens[citizen.spouseId];
+    const spSeat = sp ? KD.getSeatById(sp.role) : null;
+    if (spSeat && kingdomState.seats[spSeat.id]?.clientId === sp.clientId) {
+      return {
+        title: `Phu Nhân / Phu Quân của ${spSeat.name}`,
+        icon: '💍',
+        tier: Math.max(2, spSeat.tier - 1),
+        dailyXu: Math.round(spSeat.dailyXu * 0.4) + 30,
+        seatId: null,
+      };
+    }
+  }
+  if (citizen.parentId) {
+    const pa = kingdomState.citizens[citizen.parentId];
+    const paSeat = pa ? KD.getSeatById(pa.role) : null;
+    if (paSeat && kingdomState.seats[paSeat.id]?.clientId === pa.clientId) {
+      return {
+        title: `Công Tử / Tiểu Thư phủ ${paSeat.name}`,
+        icon: '🏮',
+        tier: 2,
+        dailyXu: 60,
+        seatId: null,
+      };
+    }
+  }
+  if (citizen.role === 'soldier') {
+    return { title: 'Quân Lính', icon: '🛡️', tier: 1, dailyXu: 30, seatId: null };
+  }
+  return { title: 'Thường Dân', icon: '🧑‍🌾', tier: 0, dailyXu: 10, seatId: null };
+}
+
+function assignSeatToCitizen(seatId, winnerClientId, reasonText) {
+  const seat = KD.getSeatById(seatId);
+  const winner = kingdomState.citizens[winnerClientId];
+  if (!seat || !winner) return;
+
+  // Vacate any previous seat held by winner
+  for (const [sid, holder] of Object.entries(kingdomState.seats)) {
+    if (holder && holder.clientId === winnerClientId && sid !== seatId) {
+      delete kingdomState.seats[sid];
+    }
+  }
+
+  // Demote previous holder of this seat if any
+  const prevHolder = kingdomState.seats[seatId];
+  if (prevHolder && prevHolder.clientId !== winnerClientId) {
+    const loser = kingdomState.citizens[prevHolder.clientId];
+    if (loser) {
+      loser.role = 'soldier';
+      loser.prestige = Math.max(0, (loser.prestige || 0) - 15);
+    }
+  }
+
+  winner.role = seatId;
+  kingdomState.seats[seatId] = {
+    clientId: winner.clientId,
+    name: winner.name,
+    animal: winner.animal,
+    since: Date.now(),
+    shieldedUntil: Date.now() + 5 * 60 * 1000, // 5 min grace period after winning seat
+  };
+
+  if (reasonText) {
+    addChronicle(reasonText, seat.group === 'royal' ? 'royal' : 'coup');
+  }
+  if (seat.group === 'royal') {
+    io.emit('globalAnnouncement', {
+      text: `👑 ${winner.animal} ${winner.name} vừa đăng cơ chức ${seat.icon} ${seat.name} trong Vương Quốc Vô Tri!`,
+    });
+  }
+  schedulePersistKingdom();
+}
+
+function getOnlineCitizensList() {
+  const list = [];
+  for (const [cid, prof] of clientProfiles.entries()) {
+    if (prof.sockets.size > 0) {
+      const c = getOrCreateCitizen(cid, prof.name, prof.animal);
+      const rank = getCitizenRankInfo(c);
+      list.push({
+        clientId: cid,
+        name: c.name,
+        animal: c.animal,
+        rankTitle: rank.title,
+        rankIcon: rank.icon,
+        tier: rank.tier,
+        spouseId: c.spouseId,
+        parentId: c.parentId,
+      });
+    }
+  }
+  return list;
+}
+
+function serializeKingdomFor(clientId) {
+  const onlineIds = new Set();
+  for (const [cid, prof] of clientProfiles.entries()) {
+    if (prof.sockets.size > 0) onlineIds.add(cid);
+  }
+  const seatsView = {};
+  for (const seat of KD.SEATS) {
+    const h = kingdomState.seats[seat.id];
+    if (h) {
+      const c = kingdomState.citizens[h.clientId];
+      seatsView[seat.id] = {
+        clientId: h.clientId,
+        name: c ? c.name : h.name,
+        animal: c ? c.animal : h.animal,
+        since: h.since,
+        shieldedUntil: h.shieldedUntil || 0,
+        online: onlineIds.has(h.clientId),
+        spouseName: c?.spouseName || null,
+        childrenCount: Array.isArray(c?.childrenIds) ? c.childrenIds.length : 0,
+      };
+    }
+  }
+  const me = clientId && kingdomState.citizens[clientId] ? kingdomState.citizens[clientId] : null;
+  const myRank = getCitizenRankInfo(me);
+  const childrenNames = (me?.childrenIds || [])
+    .map((cid) => kingdomState.citizens[cid]?.name)
+    .filter(Boolean);
+
+  return {
+    seats: seatsView,
+    chronicle: kingdomState.chronicle.slice(0, 30),
+    chat: kingdomState.chat.slice(-30),
+    decree: kingdomState.decree,
+    onlineCitizens: getOnlineCitizensList(),
+    totalCitizens: Object.keys(kingdomState.citizens).length,
+    me: me
+      ? {
+          clientId: me.clientId,
+          name: me.name,
+          animal: me.animal,
+          role: me.role,
+          rankTitle: myRank.title,
+          rankIcon: myRank.icon,
+          tier: myRank.tier,
+          dailyXu: myRank.dailyXu,
+          merit: me.merit || 0,
+          prestige: me.prestige || 0,
+          spouseId: me.spouseId || null,
+          spouseName: me.spouseName || null,
+          parentId: me.parentId || null,
+          parentName: me.parentName || null,
+          childrenNames,
+          claimedSalaryToday: me.lastSalaryDate === vnTodayKey(),
+        }
+      : null,
+  };
+}
+
+function broadcastKingdomState() {
+  for (const [sid, v] of onlineVisitors.entries()) {
+    const sock = io.sockets.sockets.get(sid);
+    if (sock) {
+      sock.emit('kingdomState', serializeKingdomFor(v.clientId));
+    }
+  }
+}
+
+function resolveKingdomDuel(room, winnerSymbol) {
+  const duel = room.kingdomDuel;
+  if (!duel) return;
+  const seat = KD.getSeatById(duel.seatId);
+  if (!seat) return;
+
+  if (!winnerSymbol || winnerSymbol === 'DRAW') {
+    addChronicle(
+      `⚖️ Trận Lôi Đài tranh chức ${seat.icon} ${seat.name} giữa ${duel.challengerName} và ${duel.defenderName} kết thúc HÒA! Đương kim giữ nguyên chức vị.`,
+      'normal'
+    );
+    broadcastKingdomState();
+    return;
+  }
+
+  const challengerWon = winnerSymbol === duel.challengerSymbol;
+  const winnerClientId = challengerWon ? duel.challengerClientId : duel.defenderClientId;
+  const winnerCitizen = kingdomState.citizens[winnerClientId];
+  if (winnerCitizen) {
+    winnerCitizen.merit = (winnerCitizen.merit || 0) + 40;
+    winnerCitizen.prestige = (winnerCitizen.prestige || 0) + 25;
+  }
+
+  if (challengerWon) {
+    assignSeatToCitizen(
+      duel.seatId,
+      duel.challengerClientId,
+      `⚔️ CHẤN ĐỘNG TRIỀU ĐÌNH! ${duel.challengerName} đánh bại ${duel.defenderName} trên Lôi Đài, đoạt chức ${seat.icon} ${seat.name}!`
+    );
+  } else {
+    const holder = kingdomState.seats[duel.seatId];
+    if (holder) holder.shieldedUntil = Date.now() + 10 * 60 * 1000;
+    addChronicle(
+      `🛡️ ${duel.defenderName} giữ vững ngôi vị ${seat.icon} ${seat.name} sau khi đánh bại kẻ thách đấu ${duel.challengerName} trên Lôi Đài!`,
+      'coup'
+    );
+    schedulePersistKingdom();
+  }
+  broadcastKingdomState();
 }
 
 function normalizeIdentifier(raw) {
@@ -650,6 +1000,11 @@ function finishGame(room, winner, winLine, reason) {
 
   if (winner && winner !== 'DRAW' && room.players[winner]) {
     room.players[winner].score += 1;
+  }
+
+  if (room.kingdomDuel && !room.kingdomDuelResolved) {
+    room.kingdomDuelResolved = true;
+    resolveKingdomDuel(room, winner);
   }
 
   io.to(room.code).emit('roomState', serializeRoom(room));
@@ -1515,6 +1870,575 @@ io.on('connection', (socket) => {
     });
   });
 
+  // ===== VƯƠNG QUỐC VÔ TRI SOCKET HANDLERS =====
+  socket.on('kingdomGetState', (ack) => {
+    const prof = clientProfiles.get(clientId);
+    getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+    const payload = serializeKingdomFor(clientId);
+    if (typeof ack === 'function') ack({ ok: true, state: payload });
+    else socket.emit('kingdomState', payload);
+  });
+
+  socket.on('kingdomDoQuest', ({ type, questionIdx, answerIdx } = {}, ack) => {
+    const prof = clientProfiles.get(clientId);
+    const c = getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+    const now = Date.now();
+
+    if (type === 'patrol') {
+      const wait = Math.ceil((30000 - (now - (c.lastPatrolAt || 0))) / 1000);
+      if (wait > 0) {
+        if (typeof ack === 'function') ack({ ok: false, error: `Chờ ${wait} giây nữa mới đi Tuần Tra tiếp được.` });
+        return;
+      }
+      c.lastPatrolAt = now;
+      c.merit = (c.merit || 0) + 20;
+      c.prestige = (c.prestige || 0) + 5;
+      schedulePersistKingdom();
+      broadcastKingdomState();
+      if (typeof ack === 'function') ack({ ok: true, message: 'Tuần tra hoàn tất! +20 Công Trạng, +5 Uy Danh.' });
+      return;
+    }
+
+    if (type === 'trivia') {
+      const wait = Math.ceil((20000 - (now - (c.lastTriviaAt || 0))) / 1000);
+      if (wait > 0) {
+        if (typeof ack === 'function') ack({ ok: false, error: `Chờ ${wait} giây nữa mới thi Khoa Cử tiếp được.` });
+        return;
+      }
+      const q = KD.TRIVIA_BANK[Number(questionIdx)];
+      if (!q) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Câu hỏi Khoa Cử không hợp lệ.' });
+        return;
+      }
+      c.lastTriviaAt = now;
+      const correct = Number(answerIdx) === q.ans;
+      if (correct) {
+        c.merit = (c.merit || 0) + 30;
+        c.prestige = (c.prestige || 0) + 15;
+      } else {
+        c.merit = (c.merit || 0) + 5;
+      }
+      schedulePersistKingdom();
+      broadcastKingdomState();
+      if (typeof ack === 'function') {
+        ack({
+          ok: true,
+          correct,
+          message: correct
+            ? 'Đỗ bảng vàng Khoa Cử! +30 Công Trạng, +15 Uy Danh.'
+            : 'Chưa đúng đáp án, được khích lệ +5 Công Trạng.',
+        });
+      }
+      return;
+    }
+
+    if (type === 'tribute') {
+      const wait = Math.ceil((45000 - (now - (c.lastTributeAt || 0))) / 1000);
+      if (wait > 0) {
+        if (typeof ack === 'function') ack({ ok: false, error: `Chờ ${wait} giây nữa mới Cống Nạp tiếp được.` });
+        return;
+      }
+      c.lastTributeAt = now;
+      c.merit = (c.merit || 0) + 45;
+      c.prestige = (c.prestige || 0) + 20;
+      addChronicle(`🎁 ${c.animal} ${c.name} dâng lễ Cống Nạp Ngân Khố, được triều đình khen thưởng!`, 'normal');
+      schedulePersistKingdom();
+      broadcastKingdomState();
+      if (typeof ack === 'function') ack({ ok: true, message: 'Cống nạp thành công! +45 Công Trạng, +20 Uy Danh.' });
+      return;
+    }
+
+    if (typeof ack === 'function') ack({ ok: false, error: 'Nhiệm vụ không hợp lệ.' });
+  });
+
+  socket.on('kingdomAwardMatchMerit', ({ won } = {}) => {
+    const prof = clientProfiles.get(clientId);
+    const c = getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+    if (won) {
+      c.merit = (c.merit || 0) + 25;
+      c.prestige = (c.prestige || 0) + 10;
+      schedulePersistKingdom();
+      broadcastKingdomState();
+    }
+  });
+
+  socket.on('kingdomClaimSalary', (ack) => {
+    const prof = clientProfiles.get(clientId);
+    const c = getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+    const today = vnTodayKey();
+    if (c.lastSalaryDate === today) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Hôm nay bạn đã lĩnh Bổng Lộc triều đình rồi!' });
+      return;
+    }
+    const rank = getCitizenRankInfo(c);
+    c.lastSalaryDate = today;
+    schedulePersistKingdom();
+    broadcastKingdomState();
+    if (typeof ack === 'function') {
+      ack({
+        ok: true,
+        xu: rank.dailyXu,
+        message: `Đã lĩnh Bổng Lộc ${rank.icon} ${rank.title}: +${rank.dailyXu} Xu!`,
+      });
+    }
+  });
+
+  socket.on('kingdomPromoteSoldier', (ack) => {
+    const prof = clientProfiles.get(clientId);
+    const c = getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+    if (c.role !== 'commoner') {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Bạn đã vượt qua cấp Thường Dân rồi.' });
+      return;
+    }
+    if ((c.merit || 0) < 30 || (c.prestige || 0) < 10) {
+      if (typeof ack === 'function') {
+        ack({ ok: false, error: 'Cần tối thiểu 30 Công Trạng và 10 Uy Danh để nhập ngũ thành Quân Lính.' });
+      }
+      return;
+    }
+    c.role = 'soldier';
+    addChronicle(`🛡️ ${c.animal} ${c.name} chính thức nhập ngũ trở thành Quân Lính Vương Quốc!`, 'normal');
+    schedulePersistKingdom();
+    broadcastKingdomState();
+    if (typeof ack === 'function') ack({ ok: true, message: 'Chúc mừng bạn đã thăng cấp lên 🛡️ Quân Lính!' });
+  });
+
+  socket.on('kingdomClaimOrChallenge', ({ seatId, gameType } = {}, ack) => {
+    const seat = KD.getSeatById(seatId);
+    if (!seat) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Chức vị không tồn tại.' });
+      return;
+    }
+    const prof = clientProfiles.get(clientId);
+    const c = getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+
+    if ((c.merit || 0) < seat.reqMerit || (c.prestige || 0) < seat.reqPrestige) {
+      if (typeof ack === 'function') {
+        ack({
+          ok: false,
+          error: `Chưa đủ điều kiện! Cần ${seat.reqMerit} Công Trạng và ${seat.reqPrestige} Uy Danh.`,
+        });
+      }
+      return;
+    }
+
+    const holder = kingdomState.seats[seatId];
+    if (holder && holder.clientId === clientId) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Bạn đang giữ chức vị này rồi!' });
+      return;
+    }
+
+    // Case 1: Seat is vacant -> Claim immediately
+    if (!holder) {
+      assignSeatToCitizen(
+        seatId,
+        clientId,
+        `🎉 ${c.animal} ${c.name} đủ Công Trạng & Uy Danh, chính thức nhậm chức ${seat.icon} ${seat.name}!`
+      );
+      broadcastKingdomState();
+      if (typeof ack === 'function') {
+        ack({ ok: true, status: 'claimed', message: `Chúc mừng bạn đã nhậm chức ${seat.icon} ${seat.name}!` });
+      }
+      return;
+    }
+
+    // Case 2: Seat is occupied -> check shield
+    if (holder.shieldedUntil && holder.shieldedUntil > Date.now()) {
+      const mins = Math.ceil((holder.shieldedUntil - Date.now()) / 60000);
+      if (typeof ack === 'function') {
+        ack({ ok: false, error: `Đương kim đang bật Kim Bài Miễn Chiến (còn ~${mins} phút).` });
+      }
+      return;
+    }
+
+    const defenderProf = clientProfiles.get(holder.clientId);
+    const defenderOnline = defenderProf && defenderProf.sockets.size > 0;
+
+    // Case 2A: Holder is offline -> Instant Soán Ngôi Vắng Mặt
+    if (!defenderOnline) {
+      assignSeatToCitizen(
+        seatId,
+        clientId,
+        `⚔️ ${c.animal} ${c.name} phát động Binh Biến khi ${holder.name} vắng mặt, đoạt chức ${seat.icon} ${seat.name}!`
+      );
+      broadcastKingdomState();
+      if (typeof ack === 'function') {
+        ack({
+          ok: true,
+          status: 'claimed',
+          message: `Đương kim đang vắng mặt — bạn đã soán ngôi thành công chức ${seat.icon} ${seat.name}!`,
+        });
+      }
+      return;
+    }
+
+    // Case 2B: Holder is online -> Send Lôi Đài Chiến Thư!
+    const validGame = VALID_GAMES.has(gameType) ? gameType : 'caro';
+    const challengeId = `ch_${crypto.randomBytes(4).toString('hex')}`;
+    const challenge = {
+      id: challengeId,
+      seatId,
+      seatName: seat.name,
+      seatIcon: seat.icon,
+      gameType: validGame,
+      challengerClientId: clientId,
+      challengerSocketId: socket.id,
+      challengerName: c.name,
+      defenderClientId: holder.clientId,
+      defenderName: holder.name,
+      createdAt: Date.now(),
+      timeoutHandle: setTimeout(() => {
+        if (!pendingKingdomChallenges.has(challengeId)) return;
+        pendingKingdomChallenges.delete(challengeId);
+        assignSeatToCitizen(
+          seatId,
+          clientId,
+          `⚔️ ${holder.name} không dám ứng chiến Chiến Thư! ${c.name} nghiễm nhiên đoạt chức ${seat.icon} ${seat.name}!`
+        );
+        broadcastKingdomState();
+        const cSock = io.sockets.sockets.get(socket.id);
+        if (cSock) {
+          cSock.emit('kingdomNotice', {
+            text: `${holder.name} đã bỏ cuộc trước Chiến Thư! Bạn đoạt chức ${seat.icon} ${seat.name}!`,
+          });
+        }
+      }, 25000),
+    };
+    pendingKingdomChallenges.set(challengeId, challenge);
+
+    for (const sid of defenderProf.sockets) {
+      const dSock = io.sockets.sockets.get(sid);
+      if (dSock) {
+        dSock.emit('kingdomChallengeIncoming', {
+          challengeId,
+          seatId,
+          seatName: seat.name,
+          seatIcon: seat.icon,
+          gameType: validGame,
+          challengerName: c.name,
+          challengerAnimal: c.animal,
+        });
+      }
+    }
+
+    if (typeof ack === 'function') {
+      ack({
+        ok: true,
+        status: 'challenged',
+        message: `Đã gửi Chiến Thư Lôi Đài tới ${holder.name}! Chờ ứng chiến trong 25 giây...`,
+      });
+    }
+  });
+
+  socket.on('kingdomRespondChallenge', ({ challengeId, accept } = {}, ack) => {
+    const ch = pendingKingdomChallenges.get(challengeId);
+    if (!ch || ch.defenderClientId !== clientId) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Chiến Thư đã hết hạn hoặc không tồn tại.' });
+      return;
+    }
+    clearTimeout(ch.timeoutHandle);
+    pendingKingdomChallenges.delete(challengeId);
+
+    const cSock = io.sockets.sockets.get(ch.challengerSocketId);
+    if (!accept) {
+      assignSeatToCitizen(
+        ch.seatId,
+        ch.challengerClientId,
+        `🏳️ ${ch.defenderName} từ chối ứng chiến! ${ch.challengerName} đoạt chức ${ch.seatIcon} ${ch.seatName}!`
+      );
+      broadcastKingdomState();
+      if (cSock) {
+        cSock.emit('kingdomNotice', {
+          text: `${ch.defenderName} đã nhượng chức! Chúc mừng bạn nhậm chức ${ch.seatIcon} ${ch.seatName}!`,
+        });
+      }
+      if (typeof ack === 'function') ack({ ok: true, message: `Bạn đã nhượng chức ${ch.seatName}.` });
+      return;
+    }
+
+    if (!cSock) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Người thách đấu vừa rời mạng.' });
+      return;
+    }
+
+    // Create live Lôi Đài Arena room and join both players!
+    leaveCurrentRoom(cSock);
+    leaveCurrentRoom(socket);
+    removeFromQueue(cSock.id);
+    removeFromQueue(socket.id);
+
+    const [first, second] = sideKeysFor(ch.gameType);
+    const code = generateRoomCode();
+    const room = {
+      code,
+      gameType: ch.gameType,
+      rule: ch.gameType === 'caro' ? 'block2' : 'standard',
+      boardSize: ch.gameType === 'go' ? 9 : null,
+      turnLimit: ch.gameType === 'caro' ? 30 : 60,
+      isPublic: false,
+      status: 'playing',
+      turn: first,
+      timeLeft: ch.gameType === 'caro' ? 30 : 60,
+      board: null,
+      moves: [],
+      winner: null,
+      winLine: [],
+      winReason: null,
+      captured: {},
+      inCheck: null,
+      chessMeta: null,
+      goCaptures: { b: 0, w: 0 },
+      goPrevHash: null,
+      goPassCount: 0,
+      goScore: null,
+      players: {
+        [first]: { id: cSock.id, name: ch.challengerName, score: 0 },
+        [second]: { id: socket.id, name: ch.defenderName, score: 0 },
+      },
+      kingdomDuel: {
+        seatId: ch.seatId,
+        seatName: ch.seatName,
+        challengerClientId: ch.challengerClientId,
+        defenderClientId: ch.defenderClientId,
+        challengerName: ch.challengerName,
+        defenderName: ch.defenderName,
+        challengerSymbol: first,
+        defenderSymbol: second,
+      },
+      kingdomDuelResolved: false,
+      rematchVotes: new Set(),
+      pendingUndo: null,
+      timerHandle: null,
+      createdAt: Date.now(),
+    };
+    initGameBoardState(room);
+    rooms.set(code, room);
+
+    cSock.join(code);
+    cSock.data.roomCode = code;
+    cSock.data.symbol = first;
+
+    socket.join(code);
+    socket.data.roomCode = code;
+    socket.data.symbol = second;
+
+    const serialized = serializeRoom(room);
+    cSock.emit('kingdomDuelStart', { code, symbol: first, gameType: ch.gameType, seatName: ch.seatName, room: serialized });
+    socket.emit('kingdomDuelStart', { code, symbol: second, gameType: ch.gameType, seatName: ch.seatName, room: serialized });
+
+    io.to(code).emit('systemMessage', {
+      text: `⚔️ LÔI ĐÀI TRANH CHỨC ${ch.seatIcon} ${ch.seatName}! ${ch.challengerName} vs ${ch.defenderName} — Ai thắng giữ ngai!`,
+      ts: Date.now(),
+    });
+    startTurnTimer(room);
+    broadcastStats();
+
+    if (typeof ack === 'function') ack({ ok: true, code });
+  });
+
+  socket.on('kingdomScheme', ({ type, targetSeatId } = {}, ack) => {
+    const prof = clientProfiles.get(clientId);
+    const c = getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+
+    if (type === 'shield') {
+      const seat = KD.getSeatById(c.role);
+      const holder = seat ? kingdomState.seats[seat.id] : null;
+      if (!holder || holder.clientId !== clientId) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Chỉ người đang giữ chức vị Hoàng Tộc / Quân Thần mới dùng được Kim Bài.' });
+        return;
+      }
+      holder.shieldedUntil = Date.now() + 30 * 60 * 1000;
+      addChronicle(`🛡️ ${c.name} (${seat.name}) kích hoạt Kim Bài Miễn Chiến trong 30 phút!`, 'normal');
+      schedulePersistKingdom();
+      broadcastKingdomState();
+      if (typeof ack === 'function') ack({ ok: true, message: 'Đã bật Kim Bài Miễn Chiến trong 30 phút!' });
+      return;
+    }
+
+    const targetSeat = KD.getSeatById(targetSeatId);
+    const targetHolder = targetSeat ? kingdomState.seats[targetSeatId] : null;
+    if (!targetHolder) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Ghế này đang trống, không thể dùng mưu kế.' });
+      return;
+    }
+    if (targetHolder.clientId === clientId) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Không thể tự tung mưu kế lên chính mình.' });
+      return;
+    }
+    const targetCitizen = kingdomState.citizens[targetHolder.clientId];
+    if (!targetCitizen) return;
+
+    if (type === 'rumor') {
+      targetCitizen.prestige = Math.max(0, (targetCitizen.prestige || 0) - 20);
+      addChronicle(
+        `🌙 Đêm khuya có kẻ ẩn danh tung tin đồn thất thiệt về ${targetSeat.icon} ${targetSeat.name} (${targetCitizen.name}), khiến Uy Danh giảm 20!`,
+        'scheme'
+      );
+      schedulePersistKingdom();
+      broadcastKingdomState();
+      if (typeof ack === 'function') ack({ ok: true, message: `Đã tung tin đồn ẩn danh! Uy Danh của ${targetCitizen.name} giảm 20.` });
+      return;
+    }
+
+    if (type === 'impeach') {
+      targetCitizen.merit = Math.max(0, (targetCitizen.merit || 0) - 35);
+      targetCitizen.prestige = Math.max(0, (targetCitizen.prestige || 0) - 15);
+      addChronicle(
+        `📜 ${c.name} dâng Tấu Sớ Luận Tội ${targetSeat.icon} ${targetSeat.name} (${targetCitizen.name}) trước triều! Công Trạng -35, Uy Danh -15.`,
+        'scheme'
+      );
+      schedulePersistKingdom();
+      broadcastKingdomState();
+      if (typeof ack === 'function') ack({ ok: true, message: `Đã dâng Tấu Sớ Luận Tội ${targetCitizen.name}!` });
+      return;
+    }
+
+    if (typeof ack === 'function') ack({ ok: false, error: 'Mưu kế không hợp lệ.' });
+  });
+
+  socket.on('kingdomDecree', ({ text } = {}, ack) => {
+    const kingHolder = kingdomState.seats.king;
+    if (!kingHolder || kingHolder.clientId !== clientId) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Chỉ Hoàng Đế đương nhiệm mới được ban Thánh Chỉ!' });
+      return;
+    }
+    const cleaned = sanitizeChat(text);
+    if (!cleaned) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Nội dung Thánh Chỉ không được để trống.' });
+      return;
+    }
+    kingdomState.decree = { text: cleaned, by: kingHolder.name, ts: Date.now() };
+    addChronicle(`📜 THÁNH CHỈ HOÀNG ĐẾ (${kingHolder.name}): "${cleaned}"`, 'royal');
+    io.emit('globalAnnouncement', { text: `👑 THÁNH CHỈ: "${cleaned}" — Hoàng Đế ${kingHolder.name}` });
+    schedulePersistKingdom();
+    broadcastKingdomState();
+    if (typeof ack === 'function') ack({ ok: true, message: 'Đã ban bố Thánh Chỉ toàn vương quốc!' });
+  });
+
+  socket.on('kingdomProposeMarriage', ({ targetClientId } = {}, ack) => {
+    if (!targetClientId || targetClientId === clientId) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Hãy chọn một người chơi khác đang trực tuyến.' });
+      return;
+    }
+    const prof = clientProfiles.get(clientId);
+    const me = getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+    const target = kingdomState.citizens[targetClientId];
+    const targetProf = clientProfiles.get(targetClientId);
+    if (!target || !targetProf || targetProf.sockets.size === 0) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Người này hiện không trực tuyến.' });
+      return;
+    }
+    const proposalId = `mar_${crypto.randomBytes(4).toString('hex')}`;
+    pendingMarriageProposals.set(proposalId, {
+      id: proposalId,
+      fromClientId: clientId,
+      fromName: me.name,
+      toClientId: targetClientId,
+      toName: target.name,
+      createdAt: Date.now(),
+    });
+    for (const sid of targetProf.sockets) {
+      const s = io.sockets.sockets.get(sid);
+      if (s) {
+        s.emit('kingdomMarriageIncoming', {
+          proposalId,
+          fromName: me.name,
+          fromAnimal: me.animal,
+          fromRank: getCitizenRankInfo(me).title,
+        });
+      }
+    }
+    if (typeof ack === 'function') ack({ ok: true, message: `Đã gửi sính lễ cầu hôn tới ${target.name}!` });
+  });
+
+  socket.on('kingdomRespondMarriage', ({ proposalId, accept } = {}, ack) => {
+    const prop = pendingMarriageProposals.get(proposalId);
+    if (!prop || prop.toClientId !== clientId) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Lời cầu hôn đã hết hạn.' });
+      return;
+    }
+    pendingMarriageProposals.delete(proposalId);
+    const from = kingdomState.citizens[prop.fromClientId];
+    const to = kingdomState.citizens[prop.toClientId];
+    if (!accept || !from || !to) {
+      if (typeof ack === 'function') ack({ ok: true, message: 'Bạn đã khéo léo từ chối lời cầu hôn.' });
+      return;
+    }
+    // Clear old spouses if any
+    if (from.spouseId && kingdomState.citizens[from.spouseId]) {
+      kingdomState.citizens[from.spouseId].spouseId = null;
+      kingdomState.citizens[from.spouseId].spouseName = null;
+    }
+    if (to.spouseId && kingdomState.citizens[to.spouseId]) {
+      kingdomState.citizens[to.spouseId].spouseId = null;
+      kingdomState.citizens[to.spouseId].spouseName = null;
+    }
+    from.spouseId = to.clientId;
+    from.spouseName = to.name;
+    to.spouseId = from.clientId;
+    to.spouseName = from.name;
+    addChronicle(`💍 HỶ SỰ VƯƠNG QUỐC! ${from.name} và ${to.name} chính thức thành hôn kết duyên phu thê!`, 'royal');
+    schedulePersistKingdom();
+    broadcastKingdomState();
+    if (typeof ack === 'function') ack({ ok: true, message: `Chúc mừng bạn và ${from.name} đã thành hôn!` });
+  });
+
+  socket.on('kingdomAdoptChild', ({ targetClientId } = {}, ack) => {
+    const prof = clientProfiles.get(clientId);
+    const me = getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+    const myRank = getCitizenRankInfo(me);
+    if (myRank.tier < 3) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Chỉ Quân Thần hoặc Hoàng Tộc mới được nhận Con Nuôi lập phủ đệ.' });
+      return;
+    }
+    if (!targetClientId || targetClientId === clientId) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Chọn một người chơi khác.' });
+      return;
+    }
+    const target = kingdomState.citizens[targetClientId];
+    if (!target) {
+      if (typeof ack === 'function') ack({ ok: false, error: 'Không tìm thấy thần dân này.' });
+      return;
+    }
+    if (!Array.isArray(me.childrenIds)) me.childrenIds = [];
+    const maxChildren = me.role === 'tran_bac_hau' ? 3 : 2;
+    if (me.childrenIds.length >= maxChildren) {
+      if (typeof ack === 'function') ack({ ok: false, error: `Phủ đệ của bạn đã đủ tối đa ${maxChildren} Con Nuôi.` });
+      return;
+    }
+    if (!me.childrenIds.includes(targetClientId)) {
+      me.childrenIds.push(targetClientId);
+    }
+    target.parentId = me.clientId;
+    target.parentName = me.name;
+    addChronicle(`🏮 ${myRank.icon} ${myRank.title} (${me.name}) nhận ${target.name} làm Công Tử / Tiểu Thư trong phủ đệ!`, 'normal');
+    schedulePersistKingdom();
+    broadcastKingdomState();
+    if (typeof ack === 'function') ack({ ok: true, message: `Đã nhận ${target.name} vào phủ đệ!` });
+  });
+
+  socket.on('kingdomChat', ({ text } = {}, ack) => {
+    const cleaned = sanitizeChat(text);
+    if (!cleaned) return;
+    const prof = clientProfiles.get(clientId);
+    const c = getOrCreateCitizen(clientId, prof?.name || profile.name, prof?.animal || profile.animal);
+    const rank = getCitizenRankInfo(c);
+    const msg = {
+      sender: c.name,
+      animal: c.animal,
+      rankTitle: rank.title,
+      rankIcon: rank.icon,
+      tier: rank.tier,
+      text: cleaned,
+      ts: Date.now(),
+    };
+    kingdomState.chat.push(msg);
+    if (kingdomState.chat.length > 40) kingdomState.chat.shift();
+    schedulePersistKingdom();
+    io.emit('kingdomChatMessage', msg);
+    if (typeof ack === 'function') ack({ ok: true });
+  });
+
   socket.on('leaveRoom', () => {
     leaveCurrentRoom(socket);
   });
@@ -1540,8 +2464,10 @@ io.on('connection', (socket) => {
   });
 });
 
-initUserStore().then(() => {
-  server.listen(PORT, () => {
-    console.log(`CongTuaOnline server running at http://localhost:${PORT} (dbMode=${dbMode})`);
+initUserStore()
+  .then(() => initKingdomStore())
+  .then(() => {
+    server.listen(PORT, () => {
+      console.log(`CongTuaOnline server running at http://localhost:${PORT} (dbMode=${dbMode})`);
+    });
   });
-});

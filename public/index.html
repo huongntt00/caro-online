@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=5" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
 </head>
 <body>
   <!-- Roaming Background Characters -->
@@ -45,6 +45,7 @@
           <button type="button" class="switcher-btn" id="switchChess" data-game="chess">Cờ Vua</button>
           <button type="button" class="switcher-btn" id="switchGo" data-game="go">Cờ Vây</button>
           <button type="button" class="switcher-btn" id="switchEgg" data-game="egg">🥚 Ấp Trứng</button>
+          <button type="button" class="switcher-btn switcher-kingdom" id="switchKingdom" data-game="kingdom">🏯 Vương Quốc</button>
         </nav>
       </div>
 
@@ -530,6 +531,169 @@
       </aside>
     </main>
 
+    <!-- VƯƠNG QUỐC VÔ TRI VIEW -->
+    <main class="kingdom-view hidden" id="kingdomView" data-sky="day">
+      <!-- Animated Day/Night Palace Banner -->
+      <section class="kd-sky-banner">
+        <div class="kd-sky-celestial" aria-hidden="true">
+          <div class="kd-sun"></div>
+          <div class="kd-moon"></div>
+          <div class="kd-stars"></div>
+          <div class="kd-clouds">
+            <span class="kd-cloud c1"></span>
+            <span class="kd-cloud c2"></span>
+            <span class="kd-cloud c3"></span>
+          </div>
+          <div class="kd-lanterns">
+            <span class="kd-lantern l1">🏮</span>
+            <span class="kd-lantern l2">🏮</span>
+            <span class="kd-lantern l3">🏮</span>
+            <span class="kd-lantern l4">🏮</span>
+          </div>
+          <svg class="kd-palace-svg" viewBox="0 0 1200 180" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,180 L0,138 L95,138 L115,112 L155,112 L175,138 L250,138 L275,105 L260,96 L335,96 L320,105 L345,138 L445,138 L475,92 L452,80 L530,80 L555,50 L540,42 L660,42 L645,50 L670,80 L748,80 L725,92 L755,138 L855,138 L880,105 L865,96 L940,96 L925,105 L950,138 L1025,138 L1045,112 L1085,112 L1105,138 L1200,138 L1200,180 Z" />
+          </svg>
+        </div>
+
+        <div class="kd-sky-content">
+          <div class="kd-sky-toprow">
+            <div class="kd-sky-badge">
+              <span id="kingdomSkyLabel">☀️ Ban Ngày (Thiết Triều)</span>
+              <span class="mono kd-sky-time" id="kingdomSkyTime">--:-- GMT+7</span>
+            </div>
+            <div class="kd-sky-controls">
+              <button type="button" class="kd-sky-btn active" id="btnSkyAuto">🕒 Giờ thật</button>
+              <button type="button" class="kd-sky-btn" id="btnSkyDay">☀️ Ban ngày</button>
+              <button type="button" class="kd-sky-btn" id="btnSkyNight">🌙 Ban đêm</button>
+            </div>
+          </div>
+
+          <h1 class="kd-title">🏯 Vương Quốc Vô Tri</h1>
+          <p class="kd-subtitle">
+            Cung đấu cổ trang trực tuyến — Bắt đầu từ <strong>Thường Dân</strong>, tích lũy Công Trạng &amp; Uy Danh, khiêu chiến Lôi Đài tranh đoạt ngôi <strong>Hoàng Đế, Hoàng Hậu, 5 Hoàng Tử, 3 Công Chúa &amp; 20 Quân Thần</strong>!
+          </p>
+          <div class="kd-pop-pill" id="kdPopulationStat">0/30 ghế đã có chủ</div>
+
+          <div class="kd-decree-banner hidden" id="kdDecreeBanner">
+            <span id="kdDecreeText"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Personal Royal Profile & Quests -->
+      <section class="kd-profile-card">
+        <div class="kd-profile-left">
+          <div class="kd-rank-pill" id="kdMyRankBadge">🧑‍🌾 Thường Dân</div>
+          <div class="kd-profile-name" id="kdMyName">Đang tải...</div>
+          <div class="kd-family-line muted small" id="kdMyFamilySummary"></div>
+        </div>
+
+        <div class="kd-profile-stats">
+          <div class="kd-stat-box">
+            <span class="kd-stat-label">Công Trạng</span>
+            <strong class="mono" id="kdMyMerit">0</strong>
+          </div>
+          <div class="kd-stat-box">
+            <span class="kd-stat-label">Uy Danh</span>
+            <strong class="mono" id="kdMyPrestige">0</strong>
+          </div>
+          <div class="kd-stat-box">
+            <span class="kd-stat-label">Bổng Lộc</span>
+            <strong class="mono accent-text" id="kdMySalary">+10 Xu/ngày</strong>
+          </div>
+        </div>
+
+        <div class="kd-quests-row">
+          <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestPatrol">🚶 Tuần Tra (+20 CT, +5 UD)</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestTrivia">📖 Thi Khoa Cử (+30 CT, +15 UD)</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestTribute">🎁 Cống Nạp (-50 Xu → +45 CT)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnKdClaimSalary">💰 Lĩnh Bổng Lộc</button>
+          <button type="button" class="btn btn-primary btn-sm hidden" id="btnKdPromoteSoldier">🛡️ Nhập Ngũ Quân Lính (30 CT / 10 UD)</button>
+        </div>
+      </section>
+
+      <!-- Main Kingdom Layout -->
+      <div class="kd-main-grid">
+        <!-- Left: Court Hierarchy, Family, Schemes -->
+        <section class="panel kd-court-panel">
+          <div class="kd-subtabs-bar">
+            <button type="button" class="kd-subtab-btn active" data-kdtab="royal">👑 Hoàng Tộc (10)</button>
+            <button type="button" class="kd-subtab-btn" data-kdtab="civil">📜 10 Quan Văn</button>
+            <button type="button" class="kd-subtab-btn" data-kdtab="military">⚔️ 10 Quan Võ</button>
+            <button type="button" class="kd-subtab-btn" data-kdtab="family">💍 Gia Tộc &amp; Phủ Đệ</button>
+            <button type="button" class="kd-subtab-btn" data-kdtab="schemes">🌙 Mưu Kế &amp; Thánh Chỉ</button>
+          </div>
+
+          <div id="kdSeatsWrap">
+            <div class="kd-duel-bar">
+              <span class="muted small">Môn đấu Lôi Đài khi gửi Chiến Thư tranh chức:</span>
+              <select id="kdDuelGameSelect" class="select-input select-sm" aria-label="Môn đấu Lôi Đài">
+                <option value="caro">Cờ Caro</option>
+                <option value="xiangqi">Cờ Tướng</option>
+                <option value="chess">Cờ Vua</option>
+                <option value="go">Cờ Vây</option>
+              </select>
+            </div>
+            <div class="kd-seats-grid" id="kdSeatsGrid"></div>
+          </div>
+
+          <div id="kdFamilyPane" class="hidden">
+            <p class="muted small" style="margin-top:0;">
+              Kết hôn với Hoàng Tộc hoặc Quân Thần để trở thành <strong>Phu Nhân / Phu Quân</strong> hưởng bổng lộc riêng! Quân Thần &amp; Hoàng Tộc còn có thể nhận thần dân làm <strong>Công Tử / Tiểu Thư</strong> trong phủ đệ.
+            </p>
+            <div class="kd-citizens-list" id="kdOnlineCitizensList"></div>
+          </div>
+
+          <div id="kdSchemesPane" class="hidden">
+            <div class="kd-scheme-card">
+              <h4>🌙 Mưu Kế Triều Đình (Đấu đá ngầm)</h4>
+              <p class="muted small">Chọn một quan đang tại vị để tung tin đồn hạ Uy Danh hoặc dâng Tấu Sớ Luận Tội trước khi khiêu chiến!</p>
+              <div class="inline-controls" style="margin-bottom: 12px;">
+                <select id="kdSchemeTarget" class="select-input" aria-label="Chọn quan mục tiêu"></select>
+              </div>
+              <div class="kd-scheme-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="btnKdSchemeRumor">🗣️ Tung Tin Đồn (60 Xu → -20 UD)</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnKdSchemeImpeach">📜 Tấu Sớ Luận Tội (100 Xu → -35 CT)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnKdSchemeShield">🛡️ Kim Bài Miễn Chiến (150 Xu • 30 phút)</button>
+              </div>
+            </div>
+
+            <div class="kd-scheme-card hidden" id="kdKingDecreeBox" style="margin-top: 14px;">
+              <h4>👑 Ban Thánh Chỉ Hoàng Đế</h4>
+              <p class="muted small">Đặc quyền độc nhất của Hoàng Đế — Thánh Chỉ sẽ ghim trên đầu Vương Quốc và thông báo toàn server!</p>
+              <form id="kdDecreeForm" class="inline-controls">
+                <input type="text" id="kdDecreeInput" class="text-input" maxlength="160" placeholder="Nhập nội dung Thánh Chỉ..." required />
+                <button type="submit" class="btn btn-primary btn-sm">Ban Thánh Chỉ</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Court Chat & Chronicle -->
+        <aside class="kd-sidebar">
+          <section class="panel kd-chat-panel">
+            <div class="panel-head">
+              <h3>🏯 Sảnh Chat Triều Đình</h3>
+              <span class="muted small">Hiện chức vị thật</span>
+            </div>
+            <div class="kd-chat-messages" id="kdChatMessages"></div>
+            <form id="kdChatForm" class="chat-form">
+              <input type="text" id="kdChatInput" class="text-input" maxlength="200" placeholder="Lên tiếng trước bá quan văn võ..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm">Gửi</button>
+            </form>
+          </section>
+
+          <section class="panel kd-chronicle-panel">
+            <div class="panel-head">
+              <h3>📜 Sử Ký Vương Quốc</h3>
+              <span class="muted small">Biến cố cung đình</span>
+            </div>
+            <div class="kd-chronicle-list" id="kdChronicleList"></div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
     <!-- Footer: Bonus / Donate & Telegram Support -->
     <footer class="site-footer">
       <div class="footer-inner">
@@ -758,11 +922,52 @@
     </div>
   </dialog>
 
+  <!-- Kingdom Khoa Cử Trivia Modal -->
+  <dialog class="modal-dialog" id="kdTriviaDialog">
+    <div class="modal-header">
+      <h2>📖 Thi Khoa Cử Triều Đình</h2>
+      <button type="button" class="icon-btn" id="btnCloseKdTrivia" aria-label="Đóng">Đóng</button>
+    </div>
+    <div class="modal-body">
+      <p id="kdTriviaQuestion" style="font-weight: 600; font-size: 1rem;"></p>
+      <div class="kd-trivia-options" id="kdTriviaOptions"></div>
+    </div>
+  </dialog>
+
+  <!-- Kingdom Incoming Challenge Modal -->
+  <dialog class="modal-dialog" id="kdChallengeDialog">
+    <div class="modal-header">
+      <h2>⚔️ Chiến Thư Lôi Đài Tranh Chức!</h2>
+    </div>
+    <div class="modal-body">
+      <p id="kdChallengeBody"></p>
+      <div class="inline-controls" style="justify-content: flex-end; margin-top: 16px;">
+        <button type="button" class="btn btn-ghost" id="btnKdDeclineChallenge">🏳️ Nhượng chức</button>
+        <button type="button" class="btn btn-primary" id="btnKdAcceptChallenge">⚔️ Ứng chiến ngay!</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Kingdom Marriage Proposal Modal -->
+  <dialog class="modal-dialog" id="kdMarriageDialog">
+    <div class="modal-header">
+      <h2>💍 Sính Lễ Cầu Hôn!</h2>
+    </div>
+    <div class="modal-body">
+      <p id="kdMarriageBody"></p>
+      <div class="inline-controls" style="justify-content: flex-end; margin-top: 16px;">
+        <button type="button" class="btn btn-ghost" id="btnKdDeclineMarriage">Từ chối</button>
+        <button type="button" class="btn btn-primary" id="btnKdAcceptMarriage">💖 Đồng ý thành hôn</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/gameLogic.js"></script>
   <script src="/shared/xiangqiLogic.js"></script>
   <script src="/shared/chessLogic.js"></script>
   <script src="/shared/goLogic.js"></script>
+  <script src="/shared/kingdomData.js"></script>
   <script src="/audio.js"></script>
   <script src="/ai.js?v=3"></script>
   <script src="/xiangqiAi.js?v=3"></script>
@@ -770,6 +975,7 @@
   <script src="/goAi.js?v=3"></script>
   <script src="/mascot.js?v=5"></script>
   <script src="/eggGame.js?v=9"></script>
-  <script src="/app.js?v=11"></script>
+  <script src="/kingdom.js?v=1"></script>
+  <script src="/app.js?v=12"></script>
 </body>
 </html>

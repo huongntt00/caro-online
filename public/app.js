@@ -141,6 +141,7 @@
 
     lobbyView: document.getElementById('lobbyView'),
     eggView: document.getElementById('eggView'),
+    kingdomView: document.getElementById('kingdomView'),
     arenaView: document.getElementById('arenaView'),
     lobbyHeadline: document.getElementById('lobbyHeadline'),
     lobbySubhead: document.getElementById('lobbySubhead'),
@@ -285,10 +286,16 @@
     els.switchBtns.forEach((b) => b.classList.toggle('active', b.dataset.game === gt));
 
     const isEgg = gt === 'egg';
+    const isKingdom = gt === 'kingdom';
     els.eggView.classList.toggle('hidden', !isEgg);
-    els.lobbyView.classList.toggle('hidden', isEgg);
+    if (els.kingdomView) els.kingdomView.classList.toggle('hidden', !isKingdom);
+    els.lobbyView.classList.toggle('hidden', isEgg || isKingdom);
     if (isEgg) {
       if (window.EggGame) window.EggGame.renderAll();
+      return;
+    }
+    if (isKingdom) {
+      if (window.KingdomGame) window.KingdomGame.refresh();
       return;
     }
 
@@ -1131,6 +1138,7 @@
 
     els.lobbyView.classList.add('hidden');
     els.eggView.classList.add('hidden');
+    if (els.kingdomView) els.kingdomView.classList.add('hidden');
     els.arenaView.classList.remove('hidden');
 
     els.caroStage.classList.toggle('hidden', gameType !== 'caro');
@@ -1161,9 +1169,16 @@
     els.arenaView.classList.add('hidden');
     if (state.lobbyGame === 'egg') {
       els.eggView.classList.remove('hidden');
+      if (els.kingdomView) els.kingdomView.classList.add('hidden');
       els.lobbyView.classList.add('hidden');
+    } else if (state.lobbyGame === 'kingdom') {
+      els.eggView.classList.add('hidden');
+      if (els.kingdomView) els.kingdomView.classList.remove('hidden');
+      els.lobbyView.classList.add('hidden');
+      if (window.KingdomGame) window.KingdomGame.refresh();
     } else {
       els.eggView.classList.add('hidden');
+      if (els.kingdomView) els.kingdomView.classList.add('hidden');
       els.lobbyView.classList.remove('hidden');
     }
 
@@ -1200,7 +1215,8 @@
     if (state.mode !== 'online' && state.mode !== 'ai') return;
     if (winner === state.mySymbol) {
       window.EggGame.rewardGameWin(50);
-      showToast('Chiến thắng! Nhận thưởng +50 Xu!');
+      if (window.KingdomGame) window.KingdomGame.awardBoardWin();
+      showToast('Chiến thắng! +50 Xu, +25 Công Trạng & +10 Uy Danh!');
     } else {
       window.EggGame.penalizeGameLoss(50);
       showToast('Thua cuộc! Bị trừ 50 Xu.');
@@ -2377,6 +2393,22 @@
   initChessBoardDOM();
   if (window.EggGame) {
     window.EggGame.init({ socket, showToast });
+  }
+  if (window.KingdomGame) {
+    window.KingdomGame.init({
+      socket,
+      showToast,
+      adjustCoins: (delta) => (window.EggGame ? window.EggGame.adjustCoins(delta) : 0),
+      getCoins: () => (window.EggGame ? window.EggGame.getSaveData()?.coins || 0 : 0),
+      onDuelStart: ({ code, symbol, gameType, seatName, room }) => {
+        state.mySymbol = symbol;
+        state.roomCode = code;
+        els.chatMessages.innerHTML = '';
+        switchToArena('online', gameType || 'caro');
+        applyServerRoomState(room, true);
+        showToast(`⚔️ Lôi Đài tranh chức ${seatName} bắt đầu!`);
+      },
+    });
   }
   setLobbyGame('caro');
 })();
