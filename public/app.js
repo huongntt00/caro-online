@@ -116,6 +116,7 @@
   const els = {
     brandHome: document.getElementById('brandHome'),
     switchBtns: Array.from(document.querySelectorAll('.switcher-btn')),
+    brainTabBtns: Array.from(document.querySelectorAll('.brain-tab-btn')),
     connectionDot: document.getElementById('connectionDot'),
     connectionText: document.getElementById('connectionText'),
     onlineCountPill: document.getElementById('onlineCountPill'),
@@ -281,9 +282,22 @@
   }
 
   // ===== LOBBY GAME SWITCHER =====
+  const BRAIN_GAMES = new Set(['caro', 'xiangqi', 'chess', 'go']);
+  let lastBrainGame = 'caro';
+
   function setLobbyGame(gt) {
+    if (gt === 'brain') gt = lastBrainGame;
+    if (BRAIN_GAMES.has(gt)) lastBrainGame = gt;
+
     state.lobbyGame = gt;
-    els.switchBtns.forEach((b) => b.classList.toggle('active', b.dataset.game === gt));
+    const isBrain = BRAIN_GAMES.has(gt);
+    els.switchBtns.forEach((b) => {
+      const target = b.dataset.game;
+      b.classList.toggle('active', target === 'brain' ? isBrain : target === gt);
+    });
+    if (els.brainTabBtns) {
+      els.brainTabBtns.forEach((b) => b.classList.toggle('active', b.dataset.game === gt));
+    }
 
     const isEgg = gt === 'egg';
     const isKingdom = gt === 'kingdom';
@@ -1999,6 +2013,15 @@
       setLobbyGame(btn.dataset.game);
     });
   });
+
+  if (els.brainTabBtns) {
+    els.brainTabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.mode) switchToLobby();
+        setLobbyGame(btn.dataset.game);
+      });
+    });
+  }
 
   // Name is server-assigned and read-only in top-right badge
 

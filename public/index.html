@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=7" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
 </head>
 <body>
   <!-- Roaming Background Characters -->
@@ -40,12 +40,9 @@
         </div>
 
         <nav class="game-switcher" aria-label="Chọn trò chơi">
-          <button type="button" class="switcher-btn active" id="switchCaro" data-game="caro">Cờ Caro</button>
-          <button type="button" class="switcher-btn" id="switchXiangqi" data-game="xiangqi">Cờ Tướng</button>
-          <button type="button" class="switcher-btn" id="switchChess" data-game="chess">Cờ Vua</button>
-          <button type="button" class="switcher-btn" id="switchGo" data-game="go">Cờ Vây</button>
+          <button type="button" class="switcher-btn active" id="switchBrain" data-game="brain">🧠 Game Trí Tuệ</button>
           <button type="button" class="switcher-btn" id="switchEgg" data-game="egg">🥚 Ấp Trứng</button>
-          <button type="button" class="switcher-btn switcher-kingdom" id="switchKingdom" data-game="kingdom">🏯 Vương Quốc</button>
+          <button type="button" class="switcher-btn switcher-kingdom" id="switchKingdom" data-game="kingdom">🏯 Vương Quốc Vô Tri</button>
         </nav>
       </div>
 
@@ -74,8 +71,15 @@
       </div>
     </header>
 
-    <!-- LOBBY VIEW -->
+    <!-- LOBBY VIEW (GAME TRÍ TUỆ) -->
     <main class="lobby-view" id="lobbyView">
+      <nav class="brain-game-bar" aria-label="Chọn bộ môn Game Trí Tuệ">
+        <button type="button" class="brain-tab-btn active" id="switchCaro" data-game="caro">⭕ Cờ Caro</button>
+        <button type="button" class="brain-tab-btn" id="switchXiangqi" data-game="xiangqi">🏯 Cờ Tướng</button>
+        <button type="button" class="brain-tab-btn" id="switchChess" data-game="chess">♔ Cờ Vua</button>
+        <button type="button" class="brain-tab-btn" id="switchGo" data-game="go">⚫ Cờ Vây</button>
+      </nav>
+
       <section class="lobby-hero lobby-hero-single">
         <div class="lobby-hero-copy">
           <h1 id="lobbyHeadline">Đấu Cờ Caro 15×15 trực tuyến với bạn bè hoặc thử sức cùng AI</h1>
@@ -1050,6 +1054,6 @@
   <script src="/mascot.js?v=5"></script>
   <script src="/eggGame.js?v=9"></script>
   <script src="/kingdom.js?v=2"></script>
-  <script src="/app.js?v=12"></script>
+  <script src="/app.js?v=13"></script>
 </body>
 </html>
