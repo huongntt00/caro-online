@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=9" />
+  <link rel="stylesheet" href="/styles.css?v=10" />
 </head>
 <body>
   <!-- Roaming Background Characters -->
@@ -536,83 +536,20 @@
       </aside>
     </main>
 
-    <!-- VƯƠNG QUỐC VÔ TRI VIEW (INTERACTIVE VISUAL KINGDOM WORLD) -->
-    <main class="kingdom-view hidden" id="kingdomView" data-sky="day">
-      <!-- Floating Imperial HUD Top Bar -->
-      <section class="kd-hud-bar">
-        <div class="kd-hud-identity">
-          <span class="kd-rank-pill" id="kdMyRankBadge">🧑‍🌾 Thường Dân</span>
-          <strong class="kd-hud-name" id="kdMyName">Đang tải...</strong>
-          <span class="kd-hud-pop" id="kdPopulationStat">0/30 ghế</span>
-        </div>
+    <!-- VƯƠNG QUỐC VÔ TRI VIEW (FULL-SCREEN 3D WORLD + LEFT/RIGHT SIDE RAILS) -->
+    <main class="kingdom-view kd-fullscreen-3d hidden" id="kingdomView" data-sky="day">
+      <!-- Full-bleed 3D WebGL Stage -->
+      <div class="kd-3d-stage" id="kdWorldStage" aria-label="Thế giới 3D Vương Quốc Vô Tri">
+        <div id="kd3dCanvasMount" class="kd-3d-canvas-mount"></div>
+        <div id="kd3dCitizenLabels" class="kd-3d-labels-layer" aria-hidden="true"></div>
 
-        <div class="kd-hud-metrics">
-          <div class="kd-hud-chip" title="Công Trạng"><span>⚔️ CT:</span> <strong class="mono" id="kdMyMerit">0</strong></div>
-          <div class="kd-hud-chip" title="Uy Danh"><span>🔥 UD:</span> <strong class="mono" id="kdMyPrestige">0</strong></div>
-          <div class="kd-hud-chip accent" title="Bổng Lộc hằng ngày"><span>💰</span> <strong class="mono" id="kdMySalary">+10 Xu/ngày</strong></div>
-        </div>
-
-        <div class="kd-hud-sky">
-          <span class="kd-sky-badge-mini">
-            <span id="kingdomSkyLabel">☀️ Ban Ngày</span>
-            <span class="mono" id="kingdomSkyTime">--:--</span>
-          </span>
-          <div class="kd-sky-controls">
-            <button type="button" class="kd-sky-btn active" id="btnSkyAuto">🕒 Thật</button>
-            <button type="button" class="kd-sky-btn" id="btnSkyDay">☀️ Ngày</button>
-            <button type="button" class="kd-sky-btn" id="btnSkyNight">🌙 Đêm</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- PANORAMIC INTERACTIVE KINGDOM WORLD MAP -->
-      <section class="kd-world-stage" id="kdWorldStage" aria-label="Bản đồ Vương Quốc Vô Tri">
-        <img
-          src="/assets/kingdom-day.jpg?v=1"
-          alt="Toàn cảnh Vương Quốc Vô Tri"
-          class="kd-world-img"
-          draggable="false"
-        />
-
-        <!-- Day / Dawn / Sunset / Night Atmospheric Layers -->
-        <div class="kd-world-atmosphere" aria-hidden="true">
-          <div class="kd-world-tint"></div>
-          <div class="kd-world-stars"></div>
-          <div class="kd-world-moon"></div>
-          <div class="kd-world-petals">
-            <span class="kd-petal p1">🌸</span>
-            <span class="kd-petal p2">🌸</span>
-            <span class="kd-petal p3">🌸</span>
-            <span class="kd-petal p4">🌸</span>
-            <span class="kd-petal p5">🌸</span>
-          </div>
-          <!-- Warm golden lantern glows over all 6 palace landmarks at night -->
-          <div class="kd-world-glows">
-            <span class="kd-glow g-palace"></span>
-            <span class="kd-glow g-civil"></span>
-            <span class="kd-glow g-military"></span>
-            <span class="kd-glow g-garden"></span>
-            <span class="kd-glow g-pagoda"></span>
-            <span class="kd-glow g-square"></span>
-          </div>
-          <div class="kd-world-lanterns">
-            <span class="kd-lantern l1">🏮</span>
-            <span class="kd-lantern l2">🏮</span>
-            <span class="kd-lantern l3">🏮</span>
-            <span class="kd-lantern l4">🏮</span>
-          </div>
-        </div>
-
-        <!-- Imperial Decree Banner floating over the sky -->
+        <!-- Imperial Decree Banner floating at top center -->
         <div class="kd-decree-banner kd-world-decree hidden" id="kdDecreeBanner">
           <span id="kdDecreeText"></span>
         </div>
 
-        <!-- Live Roaming Citizens Layer -->
-        <div class="kd-world-citizens" id="kdWorldCitizens" aria-hidden="true"></div>
-
-        <!-- 6 Interactive Palace & Landmark Hotspots pinned directly on the painted buildings -->
-        <button type="button" class="kd-hotspot hs-palace" data-loc="royal">
+        <!-- 6 Interactive 3D-Projected Palace Plaques -->
+        <button type="button" class="kd-hotspot" data-loc="royal">
           <span class="kd-hs-icon">👑</span>
           <span class="kd-hs-body">
             <strong class="kd-hs-title">Thái Hòa Điện</strong>
@@ -620,7 +557,7 @@
           </span>
         </button>
 
-        <button type="button" class="kd-hotspot hs-civil" data-loc="civil">
+        <button type="button" class="kd-hotspot" data-loc="civil">
           <span class="kd-hs-icon">📜</span>
           <span class="kd-hs-body">
             <strong class="kd-hs-title">Văn Hoa Điện</strong>
@@ -628,7 +565,7 @@
           </span>
         </button>
 
-        <button type="button" class="kd-hotspot hs-military" data-loc="military">
+        <button type="button" class="kd-hotspot" data-loc="military">
           <span class="kd-hs-icon">⚔️</span>
           <span class="kd-hs-body">
             <strong class="kd-hs-title">Võ Anh Điện</strong>
@@ -636,7 +573,7 @@
           </span>
         </button>
 
-        <button type="button" class="kd-hotspot hs-garden" data-loc="family">
+        <button type="button" class="kd-hotspot" data-loc="family">
           <span class="kd-hs-icon">💍</span>
           <span class="kd-hs-body">
             <strong class="kd-hs-title">Hoa Viên Phủ Đệ</strong>
@@ -644,7 +581,7 @@
           </span>
         </button>
 
-        <button type="button" class="kd-hotspot hs-pagoda" data-loc="schemes">
+        <button type="button" class="kd-hotspot" data-loc="schemes">
           <span class="kd-hs-icon">🌙</span>
           <span class="kd-hs-body">
             <strong class="kd-hs-title">Tháp Mật Thất</strong>
@@ -652,7 +589,7 @@
           </span>
         </button>
 
-        <button type="button" class="kd-hotspot hs-square" data-loc="square">
+        <button type="button" class="kd-hotspot" data-loc="square">
           <span class="kd-hs-icon">🏛️</span>
           <span class="kd-hs-body">
             <strong class="kd-hs-title">Quảng Trường Kinh Thành</strong>
@@ -660,41 +597,119 @@
           </span>
         </button>
 
-        <div class="kd-world-hint">✨ Bấm vào từng cung điện trên bản đồ để thiết triều, khiêu chiến Lôi Đài, cầu hôn hoặc làm nhiệm vụ!</div>
-      </section>
-
-      <!-- Quick Action Strip right under the Kingdom World -->
-      <section class="kd-quick-strip">
-        <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestPatrol">🚶 Tuần Tra (+20 CT)</button>
-        <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestTrivia">📖 Thi Khoa Cử (+30 CT)</button>
-        <button type="button" class="btn btn-outline btn-sm" id="btnKdQuestTribute">🎁 Cống Nạp (-50 Xu)</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btnKdClaimSalary">💰 Lĩnh Bổng Lộc</button>
-        <button type="button" class="btn btn-primary btn-sm hidden" id="btnKdPromoteSoldier">🛡️ Nhập Ngũ Quân Lính</button>
-      </section>
-
-      <!-- Live Court Chat & Chronicle Dock -->
-      <div class="kd-dock-grid">
-        <section class="panel kd-chat-panel">
-          <div class="panel-head">
-            <h3>🏯 Sảnh Chat Triều Đình</h3>
-            <span class="muted small">Hiện chức vị thật</span>
-          </div>
-          <div class="kd-chat-messages" id="kdChatMessages"></div>
-          <form id="kdChatForm" class="chat-form">
-            <input type="text" id="kdChatInput" class="text-input" maxlength="200" placeholder="Lên tiếng trước bá quan văn võ..." autocomplete="off" />
-            <button type="submit" class="btn btn-primary btn-sm">Gửi</button>
-          </form>
-        </section>
-
-        <section class="panel kd-chronicle-panel">
-          <div class="panel-head">
-            <h3>📜 Sử Ký Vương Quốc</h3>
-            <span class="muted small">Biến cố cung đình</span>
-          </div>
-          <div class="kd-chronicle-list" id="kdChronicleList"></div>
-        </section>
+        <div class="kd-world-hint">🖱️ Kéo chuột xoay 360° • Cuộn để Zoom • Bấm vào cung điện 3D để thiết triều!</div>
       </div>
+
+      <!-- LEFT FLOATING SIDE RAIL: Identity, Sky, Quests & Palace Shortcuts -->
+      <aside class="kd-side-rail kd-rail-left">
+        <div class="kd-rail-card">
+          <div class="kd-rail-head">
+            <span class="kd-rank-pill" id="kdMyRankBadge">🧑‍🌾 Thường Dân</span>
+            <span class="kd-hud-pop" id="kdPopulationStat">0/30 ghế</span>
+          </div>
+          <div class="kd-rail-name" id="kdMyName">Đang tải...</div>
+          <div class="kd-rail-stats">
+            <div class="kd-mini-stat"><span>⚔️ CT</span><strong class="mono" id="kdMyMerit">0</strong></div>
+            <div class="kd-mini-stat"><span>🔥 UD</span><strong class="mono" id="kdMyPrestige">0</strong></div>
+            <div class="kd-mini-stat accent"><span>💰 Lộc</span><strong class="mono" id="kdMySalary">+10</strong></div>
+          </div>
+        </div>
+
+        <div class="kd-rail-card">
+          <div class="kd-rail-label">
+            <span id="kingdomSkyLabel">☀️ Ban Ngày</span>
+            <span class="mono" id="kingdomSkyTime">--:--</span>
+          </div>
+          <div class="kd-sky-controls kd-sky-grid">
+            <button type="button" class="kd-sky-btn active" id="btnSkyAuto">🕒 Thật</button>
+            <button type="button" class="kd-sky-btn" id="btnSkyDay">☀️ Ngày</button>
+            <button type="button" class="kd-sky-btn" id="btnSkyNight">🌙 Đêm</button>
+          </div>
+          <button type="button" class="btn btn-outline btn-xs full-width" id="btnKdResetCam" style="margin-top:6px;">🧭 Toàn cảnh 3D</button>
+        </div>
+
+        <div class="kd-rail-card">
+          <div class="kd-rail-label">🏯 Nhiệm Vụ &amp; Bổng Lộc</div>
+          <div class="kd-rail-btn-stack">
+            <button type="button" class="btn btn-outline btn-xs" id="btnKdQuestPatrol">🚶 Tuần Tra (+20 CT)</button>
+            <button type="button" class="btn btn-outline btn-xs" id="btnKdQuestTrivia">📖 Thi Khoa Cử (+30 CT)</button>
+            <button type="button" class="btn btn-outline btn-xs" id="btnKdQuestTribute">🎁 Cống Nạp (-50 Xu)</button>
+            <button type="button" class="btn btn-secondary btn-xs" id="btnKdClaimSalary">💰 Lĩnh Bổng Lộc</button>
+            <button type="button" class="btn btn-primary btn-xs hidden" id="btnKdPromoteSoldier">🛡️ Nhập Ngũ Quân Lính</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT FLOATING SIDE RAIL: 3D Character Ref Gallery, Court Chat & Chronicle -->
+      <aside class="kd-side-rail kd-rail-right">
+        <button type="button" class="btn btn-primary btn-sm full-width kd-charref-btn" id="btnOpenCharRef">
+          🎭 Tạo Hình Nhân Vật 3D
+        </button>
+
+        <div class="kd-rail-card kd-rail-comm">
+          <div class="kd-comm-tabs">
+            <button type="button" class="kd-comm-tab active" id="btnKdTabChat">🏯 Triều Đình</button>
+            <button type="button" class="kd-comm-tab" id="btnKdTabChronicle">📜 Sử Ký</button>
+          </div>
+
+          <div id="kdRailChatPane" class="kd-rail-pane">
+            <div class="kd-chat-messages kd-rail-scroll" id="kdChatMessages"></div>
+            <form id="kdChatForm" class="chat-form">
+              <input type="text" id="kdChatInput" class="text-input" maxlength="200" placeholder="Nhắn tin triều đình..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm">Gửi</button>
+            </form>
+          </div>
+
+          <div id="kdRailChroniclePane" class="kd-rail-pane hidden">
+            <div class="kd-chronicle-list kd-rail-scroll" id="kdChronicleList"></div>
+          </div>
+        </div>
+      </aside>
     </main>
+
+    <!-- 3D Character Reference Sheet & Live 360° Turntable Modal -->
+    <dialog class="modal-dialog kd-charref-dialog" id="kdCharRefDialog">
+      <div class="modal-header">
+        <h2>🎭 Thiết Kế Tham Chiếu Nhân Vật 3D — Vương Quốc Vô Tri</h2>
+        <button type="button" class="icon-btn" id="btnCloseCharRef" aria-label="Đóng">Đóng</button>
+      </div>
+      <div class="modal-body kd-charref-body">
+        <div class="kd-turntable-section">
+          <div class="kd-turntable-box">
+            <div id="kdTurntableMount" class="kd-turntable-mount"></div>
+            <span class="muted small">Mô hình 3D xoay 360° trực tiếp trong game</span>
+          </div>
+          <div class="kd-turntable-picker">
+            <h3 style="margin:0 0 8px;">Chọn tuyến nhân vật 3D:</h3>
+            <div class="kd-char-class-grid" id="kdCharClassGrid">
+              <button type="button" class="kd-class-btn active" data-cat="king">👑 Hoàng Đế</button>
+              <button type="button" class="kd-class-btn" data-cat="queen">👸 Hoàng Hậu</button>
+              <button type="button" class="kd-class-btn" data-cat="prince">🤴 Hoàng Tử</button>
+              <button type="button" class="kd-class-btn" data-cat="princess">🌸 Công Chúa</button>
+              <button type="button" class="kd-class-btn" data-cat="civil">📜 Quan Văn</button>
+              <button type="button" class="kd-class-btn" data-cat="military">⚔️ Quan Võ</button>
+              <button type="button" class="kd-class-btn" data-cat="soldier">🛡️ Quân Lính</button>
+              <button type="button" class="kd-class-btn" data-cat="commoner">🧑‍🌾 Thường Dân</button>
+            </div>
+            <p class="muted small" id="kdCharClassDesc" style="margin-top:10px;">
+              <strong>Hoàng Đế:</strong> Long bào hoàng kim thêu rồng, Mũ Bình Thiên đính ngọc rủ, vòng hào quang đế vương.
+            </p>
+          </div>
+        </div>
+
+        <h3 style="margin: 16px 0 8px;">🎨 Bảng Concept Art 3D Tham Chiếu</h3>
+        <div class="kd-concept-grid">
+          <figure class="kd-concept-fig">
+            <img src="/assets/kingdom-chars-royal.jpg?v=1" alt="Hoàng Đế, Hoàng Hậu, Hoàng Tử, Công Chúa 3D" />
+            <figcaption>Tuyến Hoàng Tộc: Hoàng Đế • Hoàng Hậu • Hoàng Tử • Công Chúa</figcaption>
+          </figure>
+          <figure class="kd-concept-fig" id="kdConceptCourtFig">
+            <img src="/assets/kingdom-chars-court.jpg?v=1" alt="Quan Văn, Quan Võ, Quân Lính, Thường Dân 3D" onerror="this.closest('figure').classList.add('hidden')" />
+            <figcaption>Tuyến Triều Đình &amp; Dân Chúng: Quan Văn • Quan Võ • Quân Lính • Thường Dân</figcaption>
+          </figure>
+        </div>
+      </div>
+    </dialog>
 
     <!-- Kingdom Building / Location Modal (opens when clicking any Palace on the map) -->
     <dialog class="modal-dialog kd-location-dialog" id="kdLocationDialog">
@@ -1054,7 +1069,9 @@
   <script src="/goAi.js?v=3"></script>
   <script src="/mascot.js?v=6"></script>
   <script src="/eggGame.js?v=9"></script>
-  <script src="/kingdom.js?v=2"></script>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="/kingdom3d.js?v=1"></script>
+  <script src="/kingdom.js?v=3"></script>
   <script src="/app.js?v=13"></script>
 </body>
 </html>

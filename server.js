@@ -377,6 +377,7 @@ function getOnlineCitizensList() {
         clientId: cid,
         name: c.name,
         animal: c.animal,
+        role: c.role,
         rankTitle: rank.title,
         rankIcon: rank.icon,
         tier: rank.tier,

@@ -4186,3 +4186,371 @@ body {
     text-align: center;
   }
 }
+
+
+/* ===== FULL-SCREEN 3D KINGDOM WORLD + LEFT/RIGHT SIDE RAILS ===== */
+.kingdom-view.kd-fullscreen-3d {
+  position: relative;
+  max-width: none;
+  width: 100%;
+  height: calc(100vh - 58px);
+  min-height: 540px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  display: block;
+}
+
+.kingdom-view.kd-fullscreen-3d.hidden {
+  display: none;
+}
+
+.kd-3d-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1328;
+}
+
+.kd-3d-canvas-mount,
+.kd-3d-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+
+.kd-3d-canvas:active {
+  cursor: grabbing;
+}
+
+.kd-3d-labels-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.kd-3d-citizen-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  transition: opacity 0.2s ease;
+}
+
+.kd-3d-citizen-tag.tier-5 {
+  background: linear-gradient(135deg, #b45309, #f59e0b);
+  color: #fff;
+  border-color: #fef08a;
+}
+
+/* Override static hotspot positions when inside 3D stage (projected dynamically by Three.js) */
+.kd-fullscreen-3d .kd-hotspot {
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+/* LEFT & RIGHT FLOATING SIDE RAILS */
+.kd-side-rail {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.kd-rail-left {
+  left: 12px;
+  width: 236px;
+}
+
+.kd-rail-right {
+  right: 12px;
+  width: 268px;
+}
+
+.kd-side-rail > * {
+  pointer-events: auto;
+}
+
+.kd-rail-card {
+  background: rgba(14, 19, 17, 0.78);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  border-radius: 14px;
+  padding: 10px 12px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.kd-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.kd-rail-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kd-rail-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kd-mini-stat {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.kd-mini-stat strong {
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.kd-mini-stat.accent strong {
+  color: #34d399;
+}
+
+.kd-rail-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fde68a;
+  margin-bottom: 6px;
+}
+
+.kd-sky-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+
+.kd-rail-btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.btn-xs {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  border-radius: 8px;
+}
+
+.kd-charref-btn {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: #111827;
+  font-weight: 800;
+  border: 1px solid #fef08a;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.4);
+}
+
+.kd-rail-comm {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.kd-comm-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.kd-comm-tab {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.kd-comm-tab.active {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+}
+
+.kd-rail-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.kd-rail-pane.hidden {
+  display: none;
+}
+
+.kd-rail-scroll {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* 3D CHARACTER REFERENCE MODAL */
+.kd-charref-dialog {
+  width: min(920px, 95vw);
+  max-height: 90vh;
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+}
+
+.kd-charref-body {
+  max-height: calc(90vh - 70px);
+  overflow-y: auto;
+}
+
+.kd-turntable-section {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.kd-turntable-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.kd-turntable-mount {
+  width: 280px;
+  height: 280px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  background: #111827;
+}
+
+.kd-char-class-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kd-class-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.kd-class-btn.active {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  border-color: #fde68a;
+  color: #fff;
+}
+
+.kd-concept-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.kd-concept-fig {
+  margin: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.kd-concept-fig img {
+  width: 100%;
+  display: block;
+}
+
+.kd-concept-fig figcaption {
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  color: #fde68a;
+  font-weight: 600;
+  text-align: center;
+}
+
+@media (max-width: 960px) {
+  .kd-rail-left {
+    width: 196px;
+  }
+  .kd-rail-right {
+    width: 210px;
+  }
+  .kd-turntable-section {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .kingdom-view.kd-fullscreen-3d {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 16px;
+  }
+  .kd-3d-stage {
+    position: relative;
+    height: 62vh;
+    min-height: 360px;
+  }
+  .kd-side-rail {
+    position: static;
+    width: 100%;
+    padding: 0 10px;
+    pointer-events: auto;
+  }
+  .kd-rail-comm {
+    max-height: 300px;
+  }
+}

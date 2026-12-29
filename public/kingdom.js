@@ -54,6 +54,7 @@
     if (btnAuto) btnAuto.classList.toggle('active', timeOverride === 'auto');
     if (btnDay) btnDay.classList.toggle('active', timeOverride === 'day');
     if (btnNight) btnNight.classList.toggle('active', timeOverride === 'night');
+    if (window.Kingdom3D) window.Kingdom3D.applySkyMode(sky.mode);
   }
 
   function fmtTime(ts) {
@@ -355,35 +356,10 @@
     const hsMil = $('hsMilitarySub');
     if (hsMil) hsMil.textContent = `10 Quan Võ • ${milCount}/10`;
 
-    // Render live roaming citizens right on the Kingdom map!
-    const layer = $('kdWorldCitizens');
-    if (!layer) return;
-    const citizens = (kingdomData.onlineCitizens || []).slice(0, 14);
-    const zones = [
-      { x: 50, y: 34 }, // Palace courtyard
-      { x: 24, y: 45 }, // Civil path
-      { x: 74, y: 46 }, // Military bridge
-      { x: 24, y: 74 }, // Garden bridge
-      { x: 46, y: 80 }, // Town square left
-      { x: 58, y: 79 }, // Town square right
-      { x: 38, y: 60 }, // Plaza stairs
-      { x: 65, y: 63 }, // River bridge
-    ];
-    layer.innerHTML = citizens
-      .map((c, idx) => {
-        let z = zones[idx % zones.length];
-        if (c.tier >= 4) z = { x: 49 + ((idx % 3) - 1) * 6, y: 31 + (idx % 2) * 4 };
-        else if (c.tier === 3) z = { x: idx % 2 === 0 ? 23 : 76, y: 44 + (idx % 3) * 3 };
-        else z = { x: 42 + (idx % 5) * 5, y: 76 + (idx % 3) * 4 };
-        const delay = (idx * 0.7).toFixed(1);
-        return `
-          <div class="kd-map-citizen tier-${c.tier || 0}" style="left:${z.x}%; top:${z.y}%; animation-delay:${delay}s;">
-            <span class="kd-mc-tag">${escapeHtml(c.rankIcon)} ${escapeHtml(c.name)}</span>
-            <span class="kd-mc-avatar">${escapeHtml(c.animal)}</span>
-          </div>
-        `;
-      })
-      .join('');
+    // Sync 3D citizens strolling in the Three.js Kingdom World
+    if (window.Kingdom3D) {
+      window.Kingdom3D.syncCitizens(kingdomData.onlineCitizens || []);
+    }
   }
 
   function renderActiveTab() {
@@ -468,10 +444,62 @@
       applySkyTheme();
     });
 
-    // Palace Building Hotspots on the World Map
+    // Palace Building Hotspots on the 3D World
     document.querySelectorAll('.kd-hotspot').forEach((btn) => {
       btn.addEventListener('click', () => {
-        openLocation(btn.dataset.loc || 'royal');
+        const loc = btn.dataset.loc || 'royal';
+        if (window.Kingdom3D) window.Kingdom3D.focusLocation(loc);
+        openLocation(loc);
+      });
+    });
+
+    $('btnKdResetCam')?.addEventListener('click', () => {
+      if (window.Kingdom3D) window.Kingdom3D.resetCamera();
+    });
+
+    // Right rail Chat / Chronicle tabs
+    $('btnKdTabChat')?.addEventListener('click', () => {
+      $('btnKdTabChat')?.classList.add('active');
+      $('btnKdTabChronicle')?.classList.remove('active');
+      $('kdRailChatPane')?.classList.remove('hidden');
+      $('kdRailChroniclePane')?.classList.add('hidden');
+    });
+    $('btnKdTabChronicle')?.addEventListener('click', () => {
+      $('btnKdTabChronicle')?.classList.add('active');
+      $('btnKdTabChat')?.classList.remove('active');
+      $('kdRailChroniclePane')?.classList.remove('hidden');
+      $('kdRailChatPane')?.classList.add('hidden');
+    });
+
+    // 3D Character Reference Viewer Modal + 360° Turntable
+    const CHAR_DESCS = {
+      king: '<strong>Hoàng Đế:</strong> Long bào hoàng kim thêu rồng, Mũ Bình Thiên đính ngọc rủ, vòng hào quang đế vương.',
+      queen: '<strong>Hoàng Hậu:</strong> Phượng bào đỏ thẫm viền vàng, Phượng Quan đính hồng ngọc, uy nghi mẫu nghi thiên hạ.',
+      prince: '<strong>Hoàng Tử:</strong> Trường bào lam ngọc bạch kim, trâm cài vàng, phong thái trữ quân.',
+      princess: '<strong>Công Chúa:</strong> Hán phục hoa sen hồng phấn viền vàng, búi tóc hoa ngọc thanh tú.',
+      civil: '<strong>Quan Văn:</strong> Quan phục xanh chàm thêu vân mây, Mũ Cánh Chuồn đen, tay cầm Hốt Ngọc.',
+      military: '<strong>Quan Võ:</strong> Chiến giáp vảy vàng-đỏ, áo choàng đỏ bay phấp phới, mũ trụ lông đỏ & trường kích.',
+      soldier: '<strong>Quân Lính:</strong> Giáp da đồng tuần tra, mũ sắt chóp nhọn, giáo dài bảo vệ kinh thành.',
+      commoner: '<strong>Thường Dân:</strong> Áo vải thô mộc mạc, nón lá tre truyền thống — khởi đầu hành trình leo đỉnh quyền lực!',
+    };
+    $('btnOpenCharRef')?.addEventListener('click', () => {
+      const dlg = $('kdCharRefDialog');
+      if (dlg) {
+        dlg.showModal();
+        if (window.Kingdom3D) window.Kingdom3D.showCharacterTurntable('kdTurntableMount', 'king');
+      }
+    });
+    $('btnCloseCharRef')?.addEventListener('click', () => $('kdCharRefDialog')?.close());
+    $('kdCharRefDialog')?.addEventListener('click', (e) => {
+      if (e.target === $('kdCharRefDialog')) $('kdCharRefDialog').close();
+    });
+    document.querySelectorAll('.kd-class-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.cat || 'king';
+        document.querySelectorAll('.kd-class-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        const desc = $('kdCharClassDesc');
+        if (desc && CHAR_DESCS[cat]) desc.innerHTML = CHAR_DESCS[cat];
+        if (window.Kingdom3D) window.Kingdom3D.showCharacterTurntable('kdTurntableMount', cat);
       });
     });
 
@@ -702,6 +730,12 @@
 
   function refresh() {
     applySkyTheme();
+    if (window.Kingdom3D) {
+      window.Kingdom3D.mount('kdWorldStage', {
+        onSelectLocation: (loc) => openLocation(loc),
+      });
+      setTimeout(() => window.Kingdom3D.handleResize(), 60);
+    }
     if (socketRef) {
       socketRef.emit('kingdomGetState', (res) => {
         if (res?.ok && res.state) {
