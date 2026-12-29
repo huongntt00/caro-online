@@ -102,6 +102,12 @@ body {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
 
+.cat-tag {
+  color: #fbcfe8;
+  border-color: rgba(244, 114, 182, 0.55);
+  box-shadow: 0 3px 12px rgba(244, 114, 182, 0.25);
+}
+
 .bg-mascot img {
   width: 84px;
   height: 68px;

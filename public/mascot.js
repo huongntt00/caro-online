@@ -85,6 +85,22 @@
       )
     );
   }
+  const catEl = document.getElementById('bgCat');
+  if (catEl) {
+    staticRoamers.push(
+      createRoamerState(
+        catEl,
+        catEl.querySelector('.bg-mascot-img'),
+        108,
+        96,
+        0.24,
+        0.28,
+        84,
+        46,
+        2.2
+      )
+    );
+  }
   const princessEl = document.getElementById('bgPrincess');
   if (princessEl) {
     staticRoamers.push(
