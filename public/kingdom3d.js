@@ -51,216 +51,70 @@
     return 'commoner';
   }
 
-  // ===== 3D "VÔ TRI" GOOFY MINIMALIST BEAN CHARACTER BUILDER (8 DISTINCT CLASSES) =====
+  // ===== 100% EXACT EXTRACTED 3D CHARACTER SPRITE BUILDER (8 DISTINCT CLASSES) =====
+  const charTextureCache = new Map();
+  const CHAR_ASPECTS = {
+    king: { w: 2.35, h: 3.35 },
+    queen: { w: 2.35, h: 3.35 },
+    prince: { w: 2.45, h: 3.15 },
+    princess: { w: 2.4, h: 3.1 },
+    civil: { w: 2.65, h: 3.1 },
+    military: { w: 2.45, h: 3.25 },
+    soldier: { w: 2.45, h: 3.05 },
+    commoner: { w: 2.45, h: 3.0 },
+  };
+
+  function getCharTexture(category) {
+    const T = window.THREE;
+    const key = CHAR_ASPECTS[category] ? category : 'commoner';
+    if (charTextureCache.has(key)) return charTextureCache.get(key);
+    const loader = new T.TextureLoader();
+    const tex = loader.load(`/assets/kingdom-chars/${key}.png?v=1`);
+    if ('colorSpace' in tex && T.SRGBColorSpace) {
+      tex.colorSpace = T.SRGBColorSpace;
+    }
+    charTextureCache.set(key, tex);
+    return tex;
+  }
+
   function build3DCharacter(category) {
     const T = window.THREE;
+    const key = CHAR_ASPECTS[category] ? category : 'commoner';
+    const dim = CHAR_ASPECTS[key];
     const g = new T.Group();
 
-    const palettes = {
-      king: { robe: 0xfacc15, trim: 0xdc2626, sash: 0xef4444, skin: 0xffe4c4, hair: 0x1c1917 },
-      queen: { robe: 0xef4444, trim: 0xfacc15, sash: 0xf59e0b, skin: 0xffe8d6, hair: 0x1c1917 },
-      prince: { robe: 0x38bdf8, trim: 0xffffff, sash: 0x1d4ed8, skin: 0xffe4c4, hair: 0x1c1917 },
-      princess: { robe: 0xf9a8d4, trim: 0xfef08a, sash: 0xf472b6, skin: 0xffe8e0, hair: 0x1c1917 },
-      civil: { robe: 0x1e3a8a, trim: 0x93c5fd, sash: 0xfbbf24, skin: 0xffdfc4, hair: 0x1c1917 },
-      military: { robe: 0xb91c1c, trim: 0xf59e0b, sash: 0xfacc15, skin: 0xf5cba7, hair: 0x1c1917 },
-      soldier: { robe: 0x78716c, trim: 0xb45309, sash: 0xdc2626, skin: 0xf5cba7, hair: 0x1c1917 },
-      commoner: { robe: 0xd6b88d, trim: 0x78350f, sash: 0x92400e, skin: 0xffdfc4, hair: 0x292524 },
-    };
-    const p = palettes[category] || palettes.commoner;
-
-    const robeMat = new T.MeshStandardMaterial({ color: p.robe, roughness: 0.45, metalness: 0.08 });
-    const trimMat = new T.MeshStandardMaterial({ color: p.trim, roughness: 0.35, metalness: 0.25 });
-    const sashMat = new T.MeshStandardMaterial({ color: p.sash, roughness: 0.45 });
-    const skinMat = new T.MeshStandardMaterial({ color: p.skin, roughness: 0.5 });
-    const hairMat = new T.MeshStandardMaterial({ color: p.hair, roughness: 0.65 });
-    const goldMat = new T.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.65 });
-    const eyeMat = new T.MeshBasicMaterial({ color: 0x111827 });
-    const whiteMat = new T.MeshBasicMaterial({ color: 0xffffff });
-    const blushMat = new T.MeshBasicMaterial({ color: 0xfb7185 });
+    // Soft 3D ground contact shadow directly under feet
+    const shadow = new T.Mesh(
+      new T.CircleGeometry(0.75, 20),
+      new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.03;
+    g.add(shadow);
 
     // Royal golden halo ring on ground for King & Queen
-    if (category === 'king' || category === 'queen') {
+    if (key === 'king' || key === 'queen') {
       const aura = new T.Mesh(
-        new T.RingGeometry(0.68, 0.88, 24),
-        new T.MeshBasicMaterial({ color: 0xfacc15, side: T.DoubleSide, transparent: true, opacity: 0.8 })
+        new T.RingGeometry(0.82, 1.04, 24),
+        new T.MeshBasicMaterial({ color: 0xfacc15, side: T.DoubleSide, transparent: true, opacity: 0.85 })
       );
       aura.rotation.x = -Math.PI / 2;
-      aura.position.y = 0.04;
+      aura.position.y = 0.05;
       g.add(aura);
     }
 
-    // Stubby cute bouncy feet
-    const footGeo = new T.SphereGeometry(0.15, 10, 10);
-    const bootMat = new T.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 });
-    const leftLeg = new T.Mesh(footGeo, bootMat);
-    leftLeg.scale.set(1.0, 0.7, 1.3);
-    leftLeg.position.set(-0.22, 0.14, 0.04);
-    const rightLeg = leftLeg.clone();
-    rightLeg.position.x = 0.22;
-    g.add(leftLeg, rightLeg);
+    // Exact 100% 3D-rendered character sprite facing camera
+    const mat = new T.SpriteMaterial({
+      map: getCharTexture(key),
+      transparent: true,
+      alphaTest: 0.08,
+    });
+    const sprite = new T.Sprite(mat);
+    sprite.scale.set(dim.w, dim.h, 1);
+    sprite.position.y = dim.h * 0.5;
+    g.add(sprite);
 
-    // Chubby round Eggy-Party "Vô Tri" bean body!
-    const bean = new T.Mesh(new T.SphereGeometry(0.58, 18, 16), robeMat);
-    bean.scale.set(1.0, 1.18, 0.96);
-    bean.position.y = 0.88;
-    bean.castShadow = true;
-    g.add(bean);
-
-    // Simple bold waist belt
-    const belt = new T.Mesh(new T.TorusGeometry(0.54, 0.065, 8, 20), sashMat);
-    belt.rotation.x = Math.PI / 2;
-    belt.position.y = 0.72;
-    g.add(belt);
-
-    // Stubby little toy arms
-    const armGeo = new T.SphereGeometry(0.14, 10, 10);
-    const lArm = new T.Mesh(armGeo, robeMat);
-    lArm.scale.set(0.85, 1.3, 0.85);
-    lArm.position.set(-0.58, 0.84, 0.1);
-    lArm.rotation.z = 0.45;
-    const rArm = lArm.clone();
-    rArm.position.x = 0.58;
-    rArm.rotation.z = -0.45;
-    g.add(lArm, rArm);
-
-    // Cute round face patch on upper front of the bean
-    const face = new T.Mesh(new T.SphereGeometry(0.42, 16, 14), skinMat);
-    face.scale.set(1.02, 0.92, 0.65);
-    face.position.set(0, 1.18, 0.34);
-    g.add(face);
-
-    // Goofy big "Vô Tri" eyes + white shine dots + rosy cheeks
-    const eyeSize = category === 'princess' || category === 'soldier' ? 0.075 : 0.06;
-    const eyeGeo = new T.SphereGeometry(eyeSize, 10, 10);
-    const lEye = new T.Mesh(eyeGeo, eyeMat);
-    lEye.position.set(-0.15, 1.22, 0.59);
-    const rEye = new T.Mesh(eyeGeo, eyeMat);
-    rEye.position.set(0.15, 1.22, 0.59);
-
-    const shineGeo = new T.SphereGeometry(0.022, 6, 6);
-    const lShine = new T.Mesh(shineGeo, whiteMat);
-    lShine.position.set(-0.13, 1.24, 0.64);
-    const rShine = new T.Mesh(shineGeo, whiteMat);
-    rShine.position.set(0.17, 1.24, 0.64);
-
-    const blushGeo = new T.SphereGeometry(0.055, 8, 8);
-    const lBlush = new T.Mesh(blushGeo, blushMat);
-    lBlush.scale.set(1.3, 0.65, 0.35);
-    lBlush.position.set(-0.25, 1.12, 0.55);
-    const rBlush = lBlush.clone();
-    rBlush.position.x = 0.25;
-
-    // Silly tiny "o" or flat deadpan mouth
-    const mouth = new T.Mesh(
-      category === 'soldier' || category === 'commoner'
-        ? new T.TorusGeometry(0.045, 0.014, 6, 12)
-        : new T.BoxGeometry(0.11, 0.024, 0.02),
-      eyeMat
-    );
-    mouth.position.set(0, 1.1, 0.61);
-    g.add(lEye, rEye, lShine, rShine, lBlush, rBlush, mouth);
-
-    // Funny thick angry eyebrows for General (Quan Võ) / cute mustache for Civil Official (Quan Văn)
-    if (category === 'military') {
-      const browGeo = new T.BoxGeometry(0.14, 0.036, 0.03);
-      const lb = new T.Mesh(browGeo, hairMat);
-      lb.position.set(-0.14, 1.32, 0.6);
-      lb.rotation.z = -0.35;
-      const rb = new T.Mesh(browGeo, hairMat);
-      rb.position.set(0.14, 1.32, 0.6);
-      rb.rotation.z = 0.35;
-      g.add(lb, rb);
-    } else if (category === 'civil') {
-      const stacheGeo = new T.BoxGeometry(0.12, 0.025, 0.025);
-      const ls = new T.Mesh(stacheGeo, hairMat);
-      ls.position.set(-0.07, 1.12, 0.62);
-      ls.rotation.z = 0.25;
-      const rs = new T.Mesh(stacheGeo, hairMat);
-      rs.position.set(0.07, 1.12, 0.62);
-      rs.rotation.z = -0.25;
-      g.add(ls, rs);
-    }
-
-    // ===== OVERSIZED UNMISTAKABLE HATS & PROPS (1 ICONIC SILHOUETTE PER RANK!) =====
-    if (category === 'king') {
-      // Oversized flat Mũ Bình Thiên with chunky gold beads
-      const cap = new T.Mesh(new T.CylinderGeometry(0.32, 0.36, 0.18, 14), hairMat);
-      cap.position.set(0, 1.62, 0);
-      const board = new T.Mesh(new T.BoxGeometry(0.95, 0.09, 0.56), goldMat);
-      board.position.set(0, 1.74, 0);
-      g.add(cap, board);
-      for (let i = -2; i <= 2; i++) {
-        const bead = new T.Mesh(new T.SphereGeometry(0.045, 8, 8), goldMat);
-        bead.position.set(i * 0.16, 1.56, 0.27);
-        g.add(bead);
-      }
-    } else if (category === 'queen') {
-      // Big chunky gold Phượng Quan crown
-      const crown = new T.Mesh(new T.ConeGeometry(0.38, 0.44, 6), goldMat);
-      crown.position.set(0, 1.74, 0);
-      const gem = new T.Mesh(new T.SphereGeometry(0.1, 10, 10), new T.MeshBasicMaterial({ color: 0xef4444 }));
-      gem.position.set(0, 1.68, 0.26);
-      g.add(crown, gem);
-    } else if (category === 'prince') {
-      // Cute round bun + oversized gold hairpin
-      const bun = new T.Mesh(new T.SphereGeometry(0.2, 12, 12), hairMat);
-      bun.position.set(0, 1.66, 0);
-      const pin = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.78, 8), goldMat);
-      pin.rotation.z = Math.PI / 2;
-      pin.position.set(0, 1.68, 0);
-      g.add(bun, pin);
-    } else if (category === 'princess') {
-      // Twin big round buns + bright pink-yellow flowers
-      const bunGeo = new T.SphereGeometry(0.2, 12, 12);
-      const lb = new T.Mesh(bunGeo, hairMat);
-      lb.position.set(-0.42, 1.54, 0);
-      const rb = lb.clone();
-      rb.position.x = 0.42;
-      const flGeo = new T.SphereGeometry(0.1, 8, 8);
-      const flMat = new T.MeshBasicMaterial({ color: 0xfef08a });
-      const lf = new T.Mesh(flGeo, flMat);
-      lf.position.set(-0.44, 1.58, 0.15);
-      const rf = lf.clone();
-      rf.position.x = 0.44;
-      g.add(lb, rb, lf, rf);
-    } else if (category === 'civil') {
-      // Comically WIDE black Mũ Cánh Chuồn + mint jade tablet!
-      const hatMat = new T.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
-      const hat = new T.Mesh(new T.CylinderGeometry(0.28, 0.34, 0.32, 12), hatMat);
-      hat.position.set(0, 1.68, 0);
-      const wings = new T.Mesh(new T.BoxGeometry(1.55, 0.08, 0.18), hatMat);
-      wings.position.set(0, 1.66, -0.02);
-      const tablet = new T.Mesh(new T.BoxGeometry(0.15, 0.44, 0.04), new T.MeshStandardMaterial({ color: 0x6ee7b7, roughness: 0.2 }));
-      tablet.position.set(0.32, 0.85, 0.52);
-      tablet.rotation.x = -0.2;
-      g.add(hat, wings, tablet);
-    } else if (category === 'military') {
-      // Chunky gold helmet + big fluffy red plume + stubby cute spear
-      const helm = new T.Mesh(new T.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), goldMat);
-      helm.position.set(0, 1.48, 0);
-      const plume = new T.Mesh(new T.ConeGeometry(0.14, 0.48, 8), new T.MeshBasicMaterial({ color: 0xef4444 }));
-      plume.position.set(0, 2.04, 0);
-      const pole = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 1.85, 8), goldMat);
-      pole.position.set(0.66, 1.05, 0.16);
-      const tip = new T.Mesh(new T.ConeGeometry(0.12, 0.36, 4), new T.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7 }));
-      tip.position.set(0.66, 2.08, 0.16);
-      g.add(helm, plume, pole, tip);
-    } else if (category === 'soldier') {
-      // Oversized conical iron guard hat + cute round wooden shield
-      const helm = new T.Mesh(new T.ConeGeometry(0.56, 0.34, 14), new T.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55 }));
-      helm.position.set(0, 1.68, 0);
-      const shield = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 0.06, 14), trimMat);
-      shield.rotation.x = Math.PI / 2;
-      shield.position.set(-0.56, 0.82, 0.3);
-      g.add(helm, shield);
-    } else {
-      // Giant goofy woven straw cone hat for Thường Dân!
-      const straw = new T.Mesh(new T.ConeGeometry(0.68, 0.34, 16), new T.MeshStandardMaterial({ color: 0xeab308, roughness: 0.85 }));
-      straw.position.set(0, 1.68, 0);
-      g.add(straw);
-    }
-
-    return { group: g, legs: [leftLeg, rightLeg] };
+    return { group: g, sprite, baseY: dim.h * 0.5 };
   }
 
   // ===== 3D PALACE ARCHITECTURE HELPERS =====
@@ -737,7 +591,8 @@
 
         actor = {
           group: built.group,
-          legs: built.legs,
+          sprite: built.sprite,
+          baseY: built.baseY,
           basePos: { x: bx, y: by, z: bz },
           angle: Math.random() * Math.PI * 2,
           speed: 0.75 + Math.random() * 0.45,
@@ -802,7 +657,7 @@
     // Update floating 3D citizen nameplates
     citizenActors.forEach((actor) => {
       if (!actor.labelEl) return;
-      proj.set(actor.group.position.x, actor.group.position.y + 2.8, actor.group.position.z).project(camera);
+      proj.set(actor.group.position.x, actor.group.position.y + 4.0, actor.group.position.z).project(camera);
       if (proj.z > 1) {
         actor.labelEl.style.opacity = '0';
         return;
@@ -853,18 +708,17 @@
       });
     }
 
-    // 3D Citizens strolling smoothly
+    // 3D Citizens strolling smoothly with adorable bouncy waddle
     citizenActors.forEach((actor) => {
       actor.angle += dt * 0.45 * actor.speed;
       const nx = actor.basePos.x + Math.cos(actor.angle) * 2.4;
       const nz = actor.basePos.z + Math.sin(actor.angle) * 1.8;
-      const dx = nx - actor.group.position.x;
-      const dz = nz - actor.group.position.z;
       actor.group.position.set(nx, actor.basePos.y, nz);
-      actor.group.rotation.y = Math.atan2(dx, dz);
-      const walk = Math.sin(t * 7 * actor.speed) * 0.35;
-      actor.legs[0].rotation.x = walk;
-      actor.legs[1].rotation.x = -walk;
+      if (actor.sprite) {
+        const hop = Math.abs(Math.sin(t * 7.5 * actor.speed)) * 0.22;
+        actor.sprite.position.y = actor.baseY + hop;
+        actor.sprite.material.rotation = Math.sin(t * 7.5 * actor.speed) * 0.08;
+      }
     });
 
     renderer.render(scene, camera);
@@ -988,8 +842,8 @@
       previewScene = new T.Scene();
       previewScene.background = new T.Color(0x111827);
       previewCamera = new T.PerspectiveCamera(36, 1, 0.1, 30);
-      previewCamera.position.set(0, 1.55, 4.3);
-      previewCamera.lookAt(0, 1.15, 0);
+      previewCamera.position.set(0, 1.8, 5.4);
+      previewCamera.lookAt(0, 1.55, 0);
 
       previewRenderer = new T.WebGLRenderer({ antialias: true });
       previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1001,20 +855,23 @@
       const key = new T.DirectionalLight(0xfffbeb, 1.5);
       key.position.set(3, 5, 4);
       previewScene.add(key);
-      const rim = new T.DirectionalLight(0xfbbf24, 0.8);
-      rim.position.set(-3, 3, -3);
-      previewScene.add(rim);
 
       const pedestal = new T.Mesh(
-        new T.CylinderGeometry(0.95, 1.1, 0.18, 24),
+        new T.CylinderGeometry(1.1, 1.25, 0.2, 24),
         new T.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.4 })
       );
-      pedestal.position.y = -0.09;
+      pedestal.position.y = -0.1;
       previewScene.add(pedestal);
 
+      let pt = 0;
       const spin = () => {
         previewAnimId = requestAnimationFrame(spin);
-        if (previewCharGroup) previewCharGroup.rotation.y += 0.015;
+        pt += 0.04;
+        if (previewCharGroup && previewCharGroup.userData.sprite) {
+          const sp = previewCharGroup.userData.sprite;
+          sp.position.y = previewCharGroup.userData.baseY + Math.abs(Math.sin(pt)) * 0.14;
+          sp.material.rotation = Math.sin(pt) * 0.06;
+        }
         previewRenderer.render(previewScene, previewCamera);
       };
       spin();
@@ -1022,6 +879,7 @@
 
     if (previewCharGroup) previewScene.remove(previewCharGroup);
     const built = build3DCharacter(category);
+    built.group.userData = { sprite: built.sprite, baseY: built.baseY };
     previewCharGroup = built.group;
     previewScene.add(previewCharGroup);
   }
