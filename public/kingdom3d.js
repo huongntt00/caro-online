@@ -51,183 +51,212 @@
     return 'commoner';
   }
 
-  // ===== 3D STYLIZED ANCIENT CHINESE CHARACTER BUILDER (8 DISTINCT CLASSES) =====
+  // ===== 3D "VÔ TRI" GOOFY MINIMALIST BEAN CHARACTER BUILDER (8 DISTINCT CLASSES) =====
   function build3DCharacter(category) {
     const T = window.THREE;
     const g = new T.Group();
 
     const palettes = {
-      king: { robe: 0xf59e0b, trim: 0xb91c1c, sash: 0xdc2626, skin: 0xffe4c4, hair: 0x1c1917 },
-      queen: { robe: 0xdc2626, trim: 0xfbbf24, sash: 0xf59e0b, skin: 0xffe8d6, hair: 0x1c1917 },
-      prince: { robe: 0x2563eb, trim: 0xe0f2fe, sash: 0xfbbf24, skin: 0xffe4c4, hair: 0x1c1917 },
-      princess: { robe: 0xf472b6, trim: 0xfef08a, sash: 0xf9a8d4, skin: 0xffe8e0, hair: 0x1c1917 },
+      king: { robe: 0xfacc15, trim: 0xdc2626, sash: 0xef4444, skin: 0xffe4c4, hair: 0x1c1917 },
+      queen: { robe: 0xef4444, trim: 0xfacc15, sash: 0xf59e0b, skin: 0xffe8d6, hair: 0x1c1917 },
+      prince: { robe: 0x38bdf8, trim: 0xffffff, sash: 0x1d4ed8, skin: 0xffe4c4, hair: 0x1c1917 },
+      princess: { robe: 0xf9a8d4, trim: 0xfef08a, sash: 0xf472b6, skin: 0xffe8e0, hair: 0x1c1917 },
       civil: { robe: 0x1e3a8a, trim: 0x93c5fd, sash: 0xfbbf24, skin: 0xffdfc4, hair: 0x1c1917 },
-      military: { robe: 0x991b1b, trim: 0xd97706, sash: 0xf59e0b, skin: 0xf5cba7, hair: 0x1c1917 },
-      soldier: { robe: 0x78350f, trim: 0x94a3b8, sash: 0xb91c1c, skin: 0xf5cba7, hair: 0x1c1917 },
-      commoner: { robe: 0x65a30d, trim: 0xd6d3d1, sash: 0x78350f, skin: 0xffdfc4, hair: 0x292524 },
+      military: { robe: 0xb91c1c, trim: 0xf59e0b, sash: 0xfacc15, skin: 0xf5cba7, hair: 0x1c1917 },
+      soldier: { robe: 0x78716c, trim: 0xb45309, sash: 0xdc2626, skin: 0xf5cba7, hair: 0x1c1917 },
+      commoner: { robe: 0xd6b88d, trim: 0x78350f, sash: 0x92400e, skin: 0xffdfc4, hair: 0x292524 },
     };
     const p = palettes[category] || palettes.commoner;
 
-    const robeMat = new T.MeshStandardMaterial({ color: p.robe, roughness: 0.55, metalness: category === 'military' ? 0.45 : 0.1 });
-    const trimMat = new T.MeshStandardMaterial({ color: p.trim, roughness: 0.4, metalness: 0.35 });
-    const sashMat = new T.MeshStandardMaterial({ color: p.sash, roughness: 0.5 });
-    const skinMat = new T.MeshStandardMaterial({ color: p.skin, roughness: 0.6 });
-    const hairMat = new T.MeshStandardMaterial({ color: p.hair, roughness: 0.7 });
-    const goldMat = new T.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.75 });
+    const robeMat = new T.MeshStandardMaterial({ color: p.robe, roughness: 0.45, metalness: 0.08 });
+    const trimMat = new T.MeshStandardMaterial({ color: p.trim, roughness: 0.35, metalness: 0.25 });
+    const sashMat = new T.MeshStandardMaterial({ color: p.sash, roughness: 0.45 });
+    const skinMat = new T.MeshStandardMaterial({ color: p.skin, roughness: 0.5 });
+    const hairMat = new T.MeshStandardMaterial({ color: p.hair, roughness: 0.65 });
+    const goldMat = new T.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.65 });
     const eyeMat = new T.MeshBasicMaterial({ color: 0x111827 });
+    const whiteMat = new T.MeshBasicMaterial({ color: 0xffffff });
     const blushMat = new T.MeshBasicMaterial({ color: 0xfb7185 });
 
-    // Ground shadow / royal aura ring
+    // Royal golden halo ring on ground for King & Queen
     if (category === 'king' || category === 'queen') {
       const aura = new T.Mesh(
-        new T.RingGeometry(0.62, 0.82, 24),
-        new T.MeshBasicMaterial({ color: 0xfacc15, side: T.DoubleSide, transparent: true, opacity: 0.75 })
+        new T.RingGeometry(0.68, 0.88, 24),
+        new T.MeshBasicMaterial({ color: 0xfacc15, side: T.DoubleSide, transparent: true, opacity: 0.8 })
       );
       aura.rotation.x = -Math.PI / 2;
       aura.position.y = 0.04;
       g.add(aura);
     }
 
-    // Legs (animated)
-    const legGeo = new T.CylinderGeometry(0.11, 0.1, 0.42, 8);
-    const bootMat = new T.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 });
-    const leftLeg = new T.Mesh(legGeo, bootMat);
-    leftLeg.position.set(-0.14, 0.21, 0);
-    const rightLeg = new T.Mesh(legGeo, bootMat);
-    rightLeg.position.set(0.14, 0.21, 0);
+    // Stubby cute bouncy feet
+    const footGeo = new T.SphereGeometry(0.15, 10, 10);
+    const bootMat = new T.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 });
+    const leftLeg = new T.Mesh(footGeo, bootMat);
+    leftLeg.scale.set(1.0, 0.7, 1.3);
+    leftLeg.position.set(-0.22, 0.14, 0.04);
+    const rightLeg = leftLeg.clone();
+    rightLeg.position.x = 0.22;
     g.add(leftLeg, rightLeg);
 
-    // Body / Hanfu Robe
-    const robe = new T.Mesh(new T.CylinderGeometry(0.28, 0.44, 0.92, 12), robeMat);
-    robe.position.y = 0.78;
-    robe.castShadow = true;
-    g.add(robe);
+    // Chubby round Eggy-Party "Vô Tri" bean body!
+    const bean = new T.Mesh(new T.SphereGeometry(0.58, 18, 16), robeMat);
+    bean.scale.set(1.0, 1.18, 0.96);
+    bean.position.y = 0.88;
+    bean.castShadow = true;
+    g.add(bean);
 
-    // Waist Sash
-    const sash = new T.Mesh(new T.CylinderGeometry(0.32, 0.34, 0.16, 12), sashMat);
-    sash.position.y = 0.82;
-    g.add(sash);
+    // Simple bold waist belt
+    const belt = new T.Mesh(new T.TorusGeometry(0.54, 0.065, 8, 20), sashMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.72;
+    g.add(belt);
 
-    // Collar trim
-    const collar = new T.Mesh(new T.TorusGeometry(0.24, 0.055, 8, 16), trimMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 1.22;
-    g.add(collar);
+    // Stubby little toy arms
+    const armGeo = new T.SphereGeometry(0.14, 10, 10);
+    const lArm = new T.Mesh(armGeo, robeMat);
+    lArm.scale.set(0.85, 1.3, 0.85);
+    lArm.position.set(-0.58, 0.84, 0.1);
+    lArm.rotation.z = 0.45;
+    const rArm = lArm.clone();
+    rArm.position.x = 0.58;
+    rArm.rotation.z = -0.45;
+    g.add(lArm, rArm);
 
-    // Sleeves
-    const sleeveGeo = new T.ConeGeometry(0.15, 0.52, 8);
-    const lSleeve = new T.Mesh(sleeveGeo, robeMat);
-    lSleeve.position.set(-0.36, 0.92, 0.05);
-    lSleeve.rotation.z = 0.35;
-    const rSleeve = new T.Mesh(sleeveGeo, robeMat);
-    rSleeve.position.set(0.36, 0.92, 0.05);
-    rSleeve.rotation.z = -0.35;
-    g.add(lSleeve, rSleeve);
+    // Cute round face patch on upper front of the bean
+    const face = new T.Mesh(new T.SphereGeometry(0.42, 16, 14), skinMat);
+    face.scale.set(1.02, 0.92, 0.65);
+    face.position.set(0, 1.18, 0.34);
+    g.add(face);
 
-    // Chibi Head
-    const head = new T.Mesh(new T.SphereGeometry(0.36, 16, 14), skinMat);
-    head.position.y = 1.56;
-    head.castShadow = true;
-    g.add(head);
-
-    // Eyes & Rosy Cheeks
-    const eyeGeo = new T.SphereGeometry(0.045, 8, 8);
+    // Goofy big "Vô Tri" eyes + white shine dots + rosy cheeks
+    const eyeSize = category === 'princess' || category === 'soldier' ? 0.075 : 0.06;
+    const eyeGeo = new T.SphereGeometry(eyeSize, 10, 10);
     const lEye = new T.Mesh(eyeGeo, eyeMat);
-    lEye.position.set(-0.12, 1.57, 0.32);
+    lEye.position.set(-0.15, 1.22, 0.59);
     const rEye = new T.Mesh(eyeGeo, eyeMat);
-    rEye.position.set(0.12, 1.57, 0.32);
-    const blushGeo = new T.SphereGeometry(0.04, 6, 6);
+    rEye.position.set(0.15, 1.22, 0.59);
+
+    const shineGeo = new T.SphereGeometry(0.022, 6, 6);
+    const lShine = new T.Mesh(shineGeo, whiteMat);
+    lShine.position.set(-0.13, 1.24, 0.64);
+    const rShine = new T.Mesh(shineGeo, whiteMat);
+    rShine.position.set(0.17, 1.24, 0.64);
+
+    const blushGeo = new T.SphereGeometry(0.055, 8, 8);
     const lBlush = new T.Mesh(blushGeo, blushMat);
-    lBlush.scale.set(1.2, 0.6, 0.4);
-    lBlush.position.set(-0.2, 1.49, 0.3);
+    lBlush.scale.set(1.3, 0.65, 0.35);
+    lBlush.position.set(-0.25, 1.12, 0.55);
     const rBlush = lBlush.clone();
-    rBlush.position.x = 0.2;
-    g.add(lEye, rEye, lBlush, rBlush);
+    rBlush.position.x = 0.25;
 
-    // Hair Cap + Topknot Bun
-    const hairCap = new T.Mesh(new T.SphereGeometry(0.375, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-    hairCap.position.y = 1.6;
-    g.add(hairCap);
+    // Silly tiny "o" or flat deadpan mouth
+    const mouth = new T.Mesh(
+      category === 'soldier' || category === 'commoner'
+        ? new T.TorusGeometry(0.045, 0.014, 6, 12)
+        : new T.BoxGeometry(0.11, 0.024, 0.02),
+      eyeMat
+    );
+    mouth.position.set(0, 1.1, 0.61);
+    g.add(lEye, rEye, lShine, rShine, lBlush, rBlush, mouth);
 
-    const bun = new T.Mesh(new T.SphereGeometry(0.14, 10, 10), hairMat);
-    bun.position.set(0, 1.98, -0.02);
-    g.add(bun);
+    // Funny thick angry eyebrows for General (Quan Võ) / cute mustache for Civil Official (Quan Văn)
+    if (category === 'military') {
+      const browGeo = new T.BoxGeometry(0.14, 0.036, 0.03);
+      const lb = new T.Mesh(browGeo, hairMat);
+      lb.position.set(-0.14, 1.32, 0.6);
+      lb.rotation.z = -0.35;
+      const rb = new T.Mesh(browGeo, hairMat);
+      rb.position.set(0.14, 1.32, 0.6);
+      rb.rotation.z = 0.35;
+      g.add(lb, rb);
+    } else if (category === 'civil') {
+      const stacheGeo = new T.BoxGeometry(0.12, 0.025, 0.025);
+      const ls = new T.Mesh(stacheGeo, hairMat);
+      ls.position.set(-0.07, 1.12, 0.62);
+      ls.rotation.z = 0.25;
+      const rs = new T.Mesh(stacheGeo, hairMat);
+      rs.position.set(0.07, 1.12, 0.62);
+      rs.rotation.z = -0.25;
+      g.add(ls, rs);
+    }
 
-    // Class-specific 3D Crowns / Hats / Weapons!
+    // ===== OVERSIZED UNMISTAKABLE HATS & PROPS (1 ICONIC SILHOUETTE PER RANK!) =====
     if (category === 'king') {
-      // Mũ Bình Thiên (Imperial flat beaded crown)
-      const board = new T.Mesh(new T.BoxGeometry(0.68, 0.06, 0.42), goldMat);
-      board.position.set(0, 2.08, 0);
-      const base = new T.Mesh(new T.CylinderGeometry(0.22, 0.24, 0.14, 12), new T.MeshStandardMaterial({ color: 0x111827 }));
-      base.position.set(0, 1.98, 0);
-      g.add(base, board);
+      // Oversized flat Mũ Bình Thiên with chunky gold beads
+      const cap = new T.Mesh(new T.CylinderGeometry(0.32, 0.36, 0.18, 14), hairMat);
+      cap.position.set(0, 1.62, 0);
+      const board = new T.Mesh(new T.BoxGeometry(0.95, 0.09, 0.56), goldMat);
+      board.position.set(0, 1.74, 0);
+      g.add(cap, board);
       for (let i = -2; i <= 2; i++) {
-        const bead = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.24, 6), goldMat);
-        bead.position.set(i * 0.11, 1.94, 0.19);
+        const bead = new T.Mesh(new T.SphereGeometry(0.045, 8, 8), goldMat);
+        bead.position.set(i * 0.16, 1.56, 0.27);
         g.add(bead);
       }
     } else if (category === 'queen') {
-      // Phượng Quan (Phoenix Crown)
-      const crown = new T.Mesh(new T.ConeGeometry(0.28, 0.34, 8), goldMat);
-      crown.position.set(0, 2.08, 0);
-      const gem = new T.Mesh(new T.SphereGeometry(0.07, 8, 8), new T.MeshBasicMaterial({ color: 0xef4444 }));
-      gem.position.set(0, 2.04, 0.2);
+      // Big chunky gold Phượng Quan crown
+      const crown = new T.Mesh(new T.ConeGeometry(0.38, 0.44, 6), goldMat);
+      crown.position.set(0, 1.74, 0);
+      const gem = new T.Mesh(new T.SphereGeometry(0.1, 10, 10), new T.MeshBasicMaterial({ color: 0xef4444 }));
+      gem.position.set(0, 1.68, 0.26);
       g.add(crown, gem);
     } else if (category === 'prince') {
-      const hairpin = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 0.56, 6), goldMat);
-      hairpin.rotation.z = Math.PI / 2;
-      hairpin.position.set(0, 1.98, 0);
-      const crownRing = new T.Mesh(new T.CylinderGeometry(0.15, 0.16, 0.16, 10), goldMat);
-      crownRing.position.set(0, 1.98, 0);
-      g.add(hairpin, crownRing);
+      // Cute round bun + oversized gold hairpin
+      const bun = new T.Mesh(new T.SphereGeometry(0.2, 12, 12), hairMat);
+      bun.position.set(0, 1.66, 0);
+      const pin = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.78, 8), goldMat);
+      pin.rotation.z = Math.PI / 2;
+      pin.position.set(0, 1.68, 0);
+      g.add(bun, pin);
     } else if (category === 'princess') {
-      // Twin floral hair buns + pink ribbons
-      const lBun = new T.Mesh(new T.SphereGeometry(0.12, 8, 8), hairMat);
-      lBun.position.set(-0.28, 1.88, 0);
-      const rBun = lBun.clone();
-      rBun.position.x = 0.28;
-      const flowerMat = new T.MeshBasicMaterial({ color: 0xfef08a });
-      const lf = new T.Mesh(new T.SphereGeometry(0.06, 6, 6), flowerMat);
-      lf.position.set(-0.3, 1.92, 0.09);
+      // Twin big round buns + bright pink-yellow flowers
+      const bunGeo = new T.SphereGeometry(0.2, 12, 12);
+      const lb = new T.Mesh(bunGeo, hairMat);
+      lb.position.set(-0.42, 1.54, 0);
+      const rb = lb.clone();
+      rb.position.x = 0.42;
+      const flGeo = new T.SphereGeometry(0.1, 8, 8);
+      const flMat = new T.MeshBasicMaterial({ color: 0xfef08a });
+      const lf = new T.Mesh(flGeo, flMat);
+      lf.position.set(-0.44, 1.58, 0.15);
       const rf = lf.clone();
-      rf.position.x = 0.3;
-      g.add(lBun, rBun, lf, rf);
+      rf.position.x = 0.44;
+      g.add(lb, rb, lf, rf);
     } else if (category === 'civil') {
-      // Mũ Cánh Chuồn (Winged Mandarin Hat) + Jade Tablet
+      // Comically WIDE black Mũ Cánh Chuồn + mint jade tablet!
       const hatMat = new T.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
-      const hatBody = new T.Mesh(new T.CylinderGeometry(0.22, 0.28, 0.24, 12), hatMat);
-      hatBody.position.set(0, 1.98, 0);
-      const wings = new T.Mesh(new T.BoxGeometry(1.05, 0.05, 0.14), hatMat);
-      wings.position.set(0, 1.96, -0.04);
-      const tablet = new T.Mesh(new T.BoxGeometry(0.1, 0.36, 0.03), new T.MeshStandardMaterial({ color: 0xa7f3d0, roughness: 0.2 }));
-      tablet.position.set(0.24, 0.98, 0.32);
-      tablet.rotation.x = -0.25;
-      g.add(hatBody, wings, tablet);
+      const hat = new T.Mesh(new T.CylinderGeometry(0.28, 0.34, 0.32, 12), hatMat);
+      hat.position.set(0, 1.68, 0);
+      const wings = new T.Mesh(new T.BoxGeometry(1.55, 0.08, 0.18), hatMat);
+      wings.position.set(0, 1.66, -0.02);
+      const tablet = new T.Mesh(new T.BoxGeometry(0.15, 0.44, 0.04), new T.MeshStandardMaterial({ color: 0x6ee7b7, roughness: 0.2 }));
+      tablet.position.set(0.32, 0.85, 0.52);
+      tablet.rotation.x = -0.2;
+      g.add(hat, wings, tablet);
     } else if (category === 'military') {
-      // General Helmet + Red Plume + Golden Halberd + Cape
-      const helm = new T.Mesh(new T.ConeGeometry(0.32, 0.38, 10), goldMat);
-      helm.position.set(0, 2.04, 0);
-      const plume = new T.Mesh(new T.ConeGeometry(0.08, 0.32, 6), new T.MeshBasicMaterial({ color: 0xef4444 }));
-      plume.position.set(0, 2.32, 0);
-      const cape = new T.Mesh(new T.BoxGeometry(0.58, 0.86, 0.06), new T.MeshStandardMaterial({ color: 0xdc2626 }));
-      cape.position.set(0, 0.85, -0.34);
-      cape.rotation.x = 0.18;
-      const pole = new T.Mesh(new T.CylinderGeometry(0.028, 0.028, 2.2, 6), goldMat);
-      pole.position.set(0.48, 1.1, 0.14);
-      const blade = new T.Mesh(new T.ConeGeometry(0.1, 0.38, 4), new T.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 }));
-      blade.position.set(0.48, 2.28, 0.14);
-      g.add(helm, plume, cape, pole, blade);
+      // Chunky gold helmet + big fluffy red plume + stubby cute spear
+      const helm = new T.Mesh(new T.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), goldMat);
+      helm.position.set(0, 1.48, 0);
+      const plume = new T.Mesh(new T.ConeGeometry(0.14, 0.48, 8), new T.MeshBasicMaterial({ color: 0xef4444 }));
+      plume.position.set(0, 2.04, 0);
+      const pole = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 1.85, 8), goldMat);
+      pole.position.set(0.66, 1.05, 0.16);
+      const tip = new T.Mesh(new T.ConeGeometry(0.12, 0.36, 4), new T.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7 }));
+      tip.position.set(0.66, 2.08, 0.16);
+      g.add(helm, plume, pole, tip);
     } else if (category === 'soldier') {
-      // Conical iron helmet + spear
-      const helm = new T.Mesh(new T.ConeGeometry(0.36, 0.24, 12), new T.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6 }));
-      helm.position.set(0, 1.98, 0);
-      const spear = new T.Mesh(new T.CylinderGeometry(0.024, 0.024, 1.9, 6), new T.MeshStandardMaterial({ color: 0x78350f }));
-      spear.position.set(0.44, 1.0, 0.1);
-      g.add(helm, spear);
+      // Oversized conical iron guard hat + cute round wooden shield
+      const helm = new T.Mesh(new T.ConeGeometry(0.56, 0.34, 14), new T.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55 }));
+      helm.position.set(0, 1.68, 0);
+      const shield = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 0.06, 14), trimMat);
+      shield.rotation.x = Math.PI / 2;
+      shield.position.set(-0.56, 0.82, 0.3);
+      g.add(helm, shield);
     } else {
-      // Commoner bamboo straw hat
-      const straw = new T.Mesh(new T.ConeGeometry(0.46, 0.22, 14), new T.MeshStandardMaterial({ color: 0xd9b36c, roughness: 0.9 }));
-      straw.position.set(0, 1.96, 0);
+      // Giant goofy woven straw cone hat for Thường Dân!
+      const straw = new T.Mesh(new T.ConeGeometry(0.68, 0.34, 16), new T.MeshStandardMaterial({ color: 0xeab308, roughness: 0.85 }));
+      straw.position.set(0, 1.68, 0);
       g.add(straw);
     }
 
