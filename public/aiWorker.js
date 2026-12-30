@@ -5,7 +5,7 @@ importScripts(
   '/shared/chessLogic.js',
   '/shared/goLogic.js',
   '/ai.js?v=3',
-  '/xiangqiAi.js?v=4',
+  '/xiangqiAi.js?v=5',
   '/chessAi.js?v=3',
   '/goAi.js?v=3'
 );

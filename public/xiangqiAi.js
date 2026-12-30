@@ -267,6 +267,47 @@
     return null;
   }
 
+  // Forced Mate-in-2 detector (checking moves where EVERY opponent reply gets checkmated next turn!)
+  function findMateIn2(board, aiColor, legalMoves) {
+    const opp = XQ.opponentOf(aiColor);
+    for (const m of legalMoves) {
+      board[m.toRow][m.toCol] = m.piece;
+      board[m.fromRow][m.fromCol] = null;
+      const givesCheck = XQ.isInCheck(board, opp);
+      if (givesCheck) {
+        const oppMoves = XQ.getAllLegalMoves(board, opp);
+        if (oppMoves.length === 0) {
+          board[m.fromRow][m.fromCol] = m.piece;
+          board[m.toRow][m.toCol] = m.captured;
+          return m;
+        }
+        if (oppMoves.length <= 12) {
+          let allRepliesMated = true;
+          for (const om of oppMoves) {
+            board[om.toRow][om.toCol] = om.piece;
+            board[om.fromRow][om.fromCol] = null;
+            const myReplies = XQ.getAllLegalMoves(board, aiColor);
+            const kill = findImmediateMate(board, aiColor, myReplies);
+            board[om.fromRow][om.fromCol] = om.piece;
+            board[om.toRow][om.toCol] = om.captured;
+            if (!kill) {
+              allRepliesMated = false;
+              break;
+            }
+          }
+          if (allRepliesMated) {
+            board[m.fromRow][m.fromCol] = m.piece;
+            board[m.toRow][m.toCol] = m.captured;
+            return m;
+          }
+        }
+      }
+      board[m.fromRow][m.fromCol] = m.piece;
+      board[m.toRow][m.toCol] = m.captured;
+    }
+    return null;
+  }
+
   // Check if making move `m` allows opponent to immediately win big material on the destination square
   function isMoveTacticallySafe(board, m, aiColor) {
     const opp = XQ.opponentOf(aiColor);
@@ -285,25 +326,25 @@
     return maxLoss <= 120;
   }
 
-  // Aggressive Red-First Opening Trap & Blitz Book (Pháo Đầu, Trùng Pháo, Quá Hà Xa, Trung Binh)
+  // Aggressive Opening Trap & Blitz Book for BOTH Red (đi trước) and Black (đi sau phản công sát thủ!)
   function pickOpeningBookMove(board, aiColor, legalMoves, difficulty) {
     if (difficulty === 'easy') return null;
 
     // Never use opening book if currently in check
     if (XQ.isInCheck(board, aiColor)) return null;
 
-    // Count remaining pieces — opening blitz applies while >= 29 pieces remain
+    // Count remaining pieces — opening blitz applies while >= 28 pieces remain
     let count = 0;
     for (let r = 0; r < XQ.ROWS; r++) {
       for (let c = 0; c < XQ.COLS; c++) if (board[r][c]) count++;
     }
-    if (count < 29) return null;
+    if (count < 28) return null;
 
     const findMove = (fr, fc, tr, tc) =>
       legalMoves.find((m) => m.fromRow === fr && m.fromCol === fc && m.toRow === tr && m.toCol === tc) || null;
 
     if (aiColor === 'r') {
-      // 1. Move 1: ALWAYS open with Pháo Đầu (P2-5) to immediately threaten Black's center & set traps!
+      // 1. Move 1: ALWAYS open with Pháo Đầu (P2-5)
       const isInitialRed =
         board[7][7] === 'rC' && board[7][1] === 'rC' && board[9][7] === 'rH' && board[9][1] === 'rH';
       if (isInitialRed) {
@@ -329,35 +370,61 @@
         }
       }
 
-      // 4. Master Blitz Sequence (M2.3 -> X1-2 -> X2.6 Quá Hà Xa -> M8.7 -> B5.1 -> X9-8)
+      // 4. Master Red Blitz Sequence
       const blitzPlan = [
-        [9, 7, 7, 6], // M2.3 (mở đường Xe phải & giữ Tốt đầu)
-        [9, 8, 9, 7], // X1-2 (Trực Xa ra nhanh)
-        [9, 7, 3, 7], // X2.6 (Quá Hà Xa ép sân & ghim Mã/Pháo Đen)
-        [9, 1, 7, 2], // M8.7 (Chính Mã cánh trái)
-        [6, 4, 5, 4], // B5.1 (Trung Binh đột phá lộ giữa)
-        [9, 0, 9, 1], // X9-8 (xuất nốt Xe trái tổng tấn công)
+        [9, 7, 7, 6], // M2.3
+        [9, 8, 9, 7], // X1-2
+        [9, 7, 3, 7], // X2.6 Quá Hà Xa
+        [9, 1, 7, 2], // M8.7
+        [6, 4, 5, 4], // B5.1 Trung Binh
+        [9, 0, 9, 1], // X9-8
       ];
       for (const [fr, fc, tr, tc] of blitzPlan) {
         const m = findMove(fr, fc, tr, tc);
-        if (m && isMoveTacticallySafe(board, m, 'r')) {
-          return m;
-        }
+        if (m && isMoveTacticallySafe(board, m, 'r')) return m;
       }
       return null;
     }
 
-    // Black defense opening book when AI plays Black
-    if (count === 32 && board[0][7] === 'bH' && board[0][1] === 'bH') {
-      const blackPrefs = [
-        [0, 7, 2, 6], // Bình Phong Mã (H8+7)
-        [0, 1, 2, 2], // Bình Phong Mã (H2+3)
-        [2, 7, 2, 4], // Thuận Pháo (C8=5)
-      ];
-      for (const [fr, fc, tr, tc] of blackPrefs) {
-        const m = findMove(fr, fc, tr, tc);
-        if (m) return m;
+    // ===== BLACK COUNTER-ATTACK TRAP & BLITZ ENGINE (PHẢN CÔNG SÁT THỦ!) =====
+    // 1. Move 1 for Black: Counter-Pháo Đầu (Thuận Pháo P8-5) immediately threatening Red's center!
+    const isInitialBlack =
+      board[2][7] === 'bC' && board[2][1] === 'bC' && board[0][7] === 'bH' && board[0][1] === 'bH';
+    if (isInitialBlack) {
+      const counterPhao = findMove(2, 7, 2, 4);
+      if (counterPhao && isMoveTacticallySafe(board, counterPhao, 'b')) return counterPhao;
+    }
+
+    // 2. BLACK TRAP A: Undefended Red Center Pawn Strike (P5.4: [2,4] -> [6,4]!) checking Red's King!
+    if (board[2][4] === 'bC' && board[6][4] === 'rP') {
+      const strike = findMove(2, 4, 6, 4);
+      const redLeftHDefends = board[7][2] === 'rH' && !board[7][3];
+      const redRightHDefends = board[7][6] === 'rH' && !board[7][5];
+      if (strike && !redLeftHDefends && !redRightHDefends && isMoveTacticallySafe(board, strike, 'b')) {
+        return strike;
       }
+    }
+
+    // 3. BLACK TRAP B: Follow-up Trùng Pháo (P2-5: [2,1] -> [2,4]!) for instant double-cannon kill!
+    if (board[6][4] === 'bC' && board[2][1] === 'bC' && !board[2][4]) {
+      const doubleCannon = findMove(2, 1, 2, 4);
+      if (doubleCannon && isMoveTacticallySafe(board, doubleCannon, 'b')) {
+        return doubleCannon;
+      }
+    }
+
+    // 4. Master Black Counter-Blitz Sequence (M8.7 -> X9-8 -> X8.6 Quá Hà Xa -> M2.3 -> B5.1 -> X1-2)
+    const blackBlitzPlan = [
+      [0, 7, 2, 6], // M8.7 (giữ Tốt đầu & mở đường Xe phải)
+      [0, 8, 0, 7], // X9-8 (Trực Xa ra nhanh)
+      [0, 7, 6, 7], // X8.6 (Quá Hà Xa ép sân & ghim Mã/Pháo Đỏ)
+      [0, 1, 2, 2], // M2.3 (Chính Mã cánh trái)
+      [3, 4, 4, 4], // B5.1 (Trung Binh đột phá lộ giữa)
+      [0, 0, 0, 1], // X1-2 (xuất nốt Xe thứ 2 tổng tấn công)
+    ];
+    for (const [fr, fc, tr, tc] of blackBlitzPlan) {
+      const m = findMove(fr, fc, tr, tc);
+      if (m && isMoveTacticallySafe(board, m, 'b')) return m;
     }
     return null;
   }
@@ -367,21 +434,24 @@
     if (moves.length === 0) return null;
     orderMoves(moves, board, aiColor);
 
-    // 1. Always take an instant Checkmate (Mate-in-1) on every level except Easy!
+    // 1. Always take an instant Checkmate (Mate-in-1) or Forced Mate-in-2 on every level except Easy!
     if (difficulty !== 'easy') {
       const mate1 = findImmediateMate(board, aiColor, moves);
       if (mate1) return mate1;
+      const mate2 = findMateIn2(board, aiColor, moves);
+      if (mate2) return mate2;
     }
 
-    // 2. Smart Aggressive Red-First Opening Trap & Blitz Book
+    // 2. Smart Aggressive Opening Trap & Blitz Book (for BOTH Red & Black!)
     const bookMove = pickOpeningBookMove(board, aiColor, moves, difficulty);
     if (bookMove) return bookMove;
 
-    if (difficulty === 'hard' || difficulty === 'master' || difficulty === 'god') {
+    if (difficulty === 'medium' || difficulty === 'hard' || difficulty === 'master' || difficulty === 'god') {
       const isGod = difficulty === 'god';
       const isMaster = difficulty === 'master';
-      const deadline = performance.now() + (isGod ? 2100 : isMaster ? 900 : 420);
-      const maxDepth = isGod ? 6 : isMaster ? 4 : 3;
+      const isHard = difficulty === 'hard';
+      const deadline = performance.now() + (isGod ? 2100 : isMaster ? 900 : isHard ? 450 : 260);
+      const maxDepth = isGod ? 6 : isMaster ? 4 : isHard ? 3 : 2;
       const tt = new Map();
       let bestMove = moves[0];
 
