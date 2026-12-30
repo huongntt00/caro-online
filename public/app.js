@@ -1542,7 +1542,7 @@
 
     if (useWorker) {
       try {
-        if (!aiWorker) aiWorker = new Worker('/aiWorker.js?v=1');
+        if (!aiWorker) aiWorker = new Worker('/aiWorker.js?v=2');
         return new Promise((resolve) => {
           const reqId = ++aiReqCounter;
           const handler = (e) => {

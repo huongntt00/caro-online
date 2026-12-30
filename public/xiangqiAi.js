@@ -74,25 +74,76 @@
 
   function evaluateBoard(board, aiColor) {
     let score = 0;
+    let redCannonsCol4 = 0;
+    let blackCannonsCol4 = 0;
+    let redAttackUnits = 0;
+    let blackAttackUnits = 0;
+
     for (let r = 0; r < XQ.ROWS; r++) {
       for (let c = 0; c < XQ.COLS; c++) {
         const p = board[r][c];
         if (!p) continue;
         const color = p[0];
         const type = p[1];
-        const val = PIECE_VALUES[type] + positionalScore(type, r, c, color);
+        let val = PIECE_VALUES[type] + positionalScore(type, r, c, color);
+
+        // Aggressive tactical bonuses (Pháo Đầu, Ngọa Tào Mã, Quá Hà Xa)
+        if (color === 'r') {
+          if (type === 'C' && c === 4 && r >= 2) {
+            val += 46;
+            redCannonsCol4++;
+          }
+          if (type === 'H' && ((r === 2 && (c === 3 || c === 5)) || (r === 1 && (c === 2 || c === 6)))) {
+            val += 85; // Ngọa Tào Mã!
+          }
+          if (type === 'R' && r <= 3) {
+            val += 42 + (c >= 3 && c <= 5 ? 24 : 0);
+          }
+          if ((type === 'R' || type === 'C' || type === 'H') && r <= 4 && c >= 2 && c <= 6) {
+            redAttackUnits++;
+          }
+        } else {
+          if (type === 'C' && c === 4 && r <= 7) {
+            val += 46;
+            blackCannonsCol4++;
+          }
+          if (type === 'H' && ((r === 7 && (c === 3 || c === 5)) || (r === 8 && (c === 2 || c === 6)))) {
+            val += 85;
+          }
+          if (type === 'R' && r >= 6) {
+            val += 42 + (c >= 3 && c <= 5 ? 24 : 0);
+          }
+          if ((type === 'R' || type === 'C' || type === 'H') && r >= 5 && c >= 2 && c <= 6) {
+            blackAttackUnits++;
+          }
+        }
+
         if (color === aiColor) score += val;
         else score -= val;
       }
     }
+
+    // Trùng Pháo (Double Cannon on center file) & coordinated palace attack bonus
+    const redBonus = (redCannonsCol4 >= 2 ? 95 : 0) + (redAttackUnits >= 3 ? redAttackUnits * 22 : 0);
+    const blackBonus = (blackCannonsCol4 >= 2 ? 95 : 0) + (blackAttackUnits >= 3 ? blackAttackUnits * 22 : 0);
+    score += aiColor === 'r' ? redBonus - blackBonus : blackBonus - redBonus;
+
     return score;
   }
 
-  function orderMoves(moves) {
+  function orderMoves(moves, board, turnColor) {
+    const opp = turnColor ? XQ.opponentOf(turnColor) : null;
     return moves.sort((a, b) => {
-      const capA = a.captured ? PIECE_VALUES[a.captured[1]] * 10 - PIECE_VALUES[a.piece[1]] : 0;
-      const capB = b.captured ? PIECE_VALUES[b.captured[1]] * 10 - PIECE_VALUES[b.piece[1]] : 0;
-      return capB - capA;
+      let scoreA = a.captured ? PIECE_VALUES[a.captured[1]] * 10 - PIECE_VALUES[a.piece[1]] : 0;
+      let scoreB = b.captured ? PIECE_VALUES[b.captured[1]] * 10 - PIECE_VALUES[b.piece[1]] : 0;
+      // Prioritize center-file cannons & deep attacking moves
+      if (a.piece[1] === 'C' && a.toCol === 4) scoreA += 35;
+      if (b.piece[1] === 'C' && b.toCol === 4) scoreB += 35;
+      if (a.piece[1] === 'R' && (a.piece[0] === 'r' ? a.toRow <= 3 : a.toRow >= 6)) scoreA += 30;
+      if (b.piece[1] === 'R' && (b.piece[0] === 'r' ? b.toRow <= 3 : b.toRow >= 6)) scoreB += 30;
+      if (a.piece[1] === 'H' && (a.piece[0] === 'r' ? a.toRow <= 2 : a.toRow >= 7)) scoreA += 40;
+      if (b.piece[1] === 'H' && (b.piece[0] === 'r' ? b.toRow <= 2 : b.toRow >= 7)) scoreB += 40;
+      return scoreB - scoreA;
     });
   }
 
@@ -202,42 +253,111 @@
     return best;
   }
 
-  // Classic Xiangqi Opening Book (Pháo Đầu, Bình Phong Mã, Phi Tượng)
-  function pickOpeningBookMove(board, aiColor, legalMoves) {
-    // Count total pieces — only use book in early opening (all 32 pieces intact)
+  // Immediate Mate-in-1 detector so AI never misses a fast kill
+  function findImmediateMate(board, aiColor, legalMoves) {
+    const opp = XQ.opponentOf(aiColor);
+    for (const m of legalMoves) {
+      board[m.toRow][m.toCol] = m.piece;
+      board[m.fromRow][m.fromCol] = null;
+      const oppMoves = XQ.getAllLegalMoves(board, opp);
+      board[m.fromRow][m.fromCol] = m.piece;
+      board[m.toRow][m.toCol] = m.captured;
+      if (oppMoves.length === 0) return m;
+    }
+    return null;
+  }
+
+  // Check if making move `m` allows opponent to immediately win big material on the destination square
+  function isMoveTacticallySafe(board, m, aiColor) {
+    const opp = XQ.opponentOf(aiColor);
+    board[m.toRow][m.toCol] = m.piece;
+    board[m.fromRow][m.fromCol] = null;
+    const oppMoves = XQ.getAllLegalMoves(board, opp);
+    let maxLoss = 0;
+    for (const om of oppMoves) {
+      if (om.toRow === m.toRow && om.toCol === m.toCol) {
+        const gain = PIECE_VALUES[m.piece[1]] - (m.captured ? PIECE_VALUES[m.captured[1]] : 0);
+        if (gain > maxLoss) maxLoss = gain;
+      }
+    }
+    board[m.fromRow][m.fromCol] = m.piece;
+    board[m.toRow][m.toCol] = m.captured;
+    return maxLoss <= 120;
+  }
+
+  // Aggressive Red-First Opening Trap & Blitz Book (Pháo Đầu, Trùng Pháo, Quá Hà Xa, Trung Binh)
+  function pickOpeningBookMove(board, aiColor, legalMoves, difficulty) {
+    if (difficulty === 'easy') return null;
+
+    // Never use opening book if currently in check
+    if (XQ.isInCheck(board, aiColor)) return null;
+
+    // Count remaining pieces — opening blitz applies while >= 29 pieces remain
     let count = 0;
     for (let r = 0; r < XQ.ROWS; r++) {
       for (let c = 0; c < XQ.COLS; c++) if (board[r][c]) count++;
     }
-    if (count < 32) return null;
+    if (count < 29) return null;
 
-    const preferred =
-      aiColor === 'r'
-        ? [
-            [7, 7, 7, 4], // Pháo đầu (C2=5)
-            [7, 1, 7, 4], // Pháo đầu (C8=5)
-            [9, 7, 7, 6], // Khởi Mã (H2+3)
-            [9, 2, 7, 4], // Phi Tượng (E7+5)
-          ]
-        : [
-            [0, 7, 2, 6], // Bình Phong Mã (H8+7)
-            [0, 1, 2, 2], // Bình Phong Mã (H2+3)
-            [2, 7, 2, 4], // Thuận Pháo (C8=5)
-            [2, 1, 2, 4], // Pháo Đầu (C2=5)
-          ];
+    const findMove = (fr, fc, tr, tc) =>
+      legalMoves.find((m) => m.fromRow === fr && m.fromCol === fc && m.toRow === tr && m.toCol === tc) || null;
 
-    // Check if our side hasn't moved any major piece yet
-    const validBook = preferred
-      .map(([fr, fc, tr, tc]) =>
-        legalMoves.find((m) => m.fromRow === fr && m.fromCol === fc && m.toRow === tr && m.toCol === tc)
-      )
-      .filter(Boolean);
+    if (aiColor === 'r') {
+      // 1. Move 1: ALWAYS open with Pháo Đầu (P2-5) to immediately threaten Black's center & set traps!
+      const isInitialRed =
+        board[7][7] === 'rC' && board[7][1] === 'rC' && board[9][7] === 'rH' && board[9][1] === 'rH';
+      if (isInitialRed) {
+        const m = findMove(7, 7, 7, 4);
+        if (m) return m;
+      }
 
-    // Only apply on first 1-2 moves (when both cannons or both horses still on home squares)
-    const homeRow = aiColor === 'r' ? 9 : 0;
-    const bothHorsesHome = board[homeRow][1] === aiColor + 'H' && board[homeRow][7] === aiColor + 'H';
-    if (bothHorsesHome && validBook.length > 0) {
-      return validBook[Math.floor(Math.random() * Math.min(2, validBook.length))];
+      // 2. TRAP A: Undefended Center Pawn Strike (P5.4!) -> sets up Trùng Pháo fast mate!
+      if (board[7][4] === 'rC' && board[3][4] === 'bP') {
+        const strike = findMove(7, 4, 3, 4);
+        const blackLeftHDefends = board[2][2] === 'bH' && !board[2][3];
+        const blackRightHDefends = board[2][6] === 'bH' && !board[2][5];
+        if (strike && !blackLeftHDefends && !blackRightHDefends && isMoveTacticallySafe(board, strike, 'r')) {
+          return strike;
+        }
+      }
+
+      // 3. TRAP B: Follow-up Trùng Pháo (P8-5) right behind the central Cannon!
+      if (board[3][4] === 'rC' && board[7][1] === 'rC' && !board[7][4]) {
+        const doubleCannon = findMove(7, 1, 7, 4);
+        if (doubleCannon && isMoveTacticallySafe(board, doubleCannon, 'r')) {
+          return doubleCannon;
+        }
+      }
+
+      // 4. Master Blitz Sequence (M2.3 -> X1-2 -> X2.6 Quá Hà Xa -> M8.7 -> B5.1 -> X9-8)
+      const blitzPlan = [
+        [9, 7, 7, 6], // M2.3 (mở đường Xe phải & giữ Tốt đầu)
+        [9, 8, 9, 7], // X1-2 (Trực Xa ra nhanh)
+        [9, 7, 3, 7], // X2.6 (Quá Hà Xa ép sân & ghim Mã/Pháo Đen)
+        [9, 1, 7, 2], // M8.7 (Chính Mã cánh trái)
+        [6, 4, 5, 4], // B5.1 (Trung Binh đột phá lộ giữa)
+        [9, 0, 9, 1], // X9-8 (xuất nốt Xe trái tổng tấn công)
+      ];
+      for (const [fr, fc, tr, tc] of blitzPlan) {
+        const m = findMove(fr, fc, tr, tc);
+        if (m && isMoveTacticallySafe(board, m, 'r')) {
+          return m;
+        }
+      }
+      return null;
+    }
+
+    // Black defense opening book when AI plays Black
+    if (count === 32 && board[0][7] === 'bH' && board[0][1] === 'bH') {
+      const blackPrefs = [
+        [0, 7, 2, 6], // Bình Phong Mã (H8+7)
+        [0, 1, 2, 2], // Bình Phong Mã (H2+3)
+        [2, 7, 2, 4], // Thuận Pháo (C8=5)
+      ];
+      for (const [fr, fc, tr, tc] of blackPrefs) {
+        const m = findMove(fr, fc, tr, tc);
+        if (m) return m;
+      }
     }
     return null;
   }
@@ -245,17 +365,23 @@
   function computeBestMove(board, aiColor, difficulty = 'medium') {
     const moves = XQ.getAllLegalMoves(board, aiColor);
     if (moves.length === 0) return null;
-    orderMoves(moves);
+    orderMoves(moves, board, aiColor);
 
-    if (difficulty === 'master' || difficulty === 'god') {
+    // 1. Always take an instant Checkmate (Mate-in-1) on every level except Easy!
+    if (difficulty !== 'easy') {
+      const mate1 = findImmediateMate(board, aiColor, moves);
+      if (mate1) return mate1;
+    }
+
+    // 2. Smart Aggressive Red-First Opening Trap & Blitz Book
+    const bookMove = pickOpeningBookMove(board, aiColor, moves, difficulty);
+    if (bookMove) return bookMove;
+
+    if (difficulty === 'hard' || difficulty === 'master' || difficulty === 'god') {
       const isGod = difficulty === 'god';
-      if (isGod) {
-        const bookMove = pickOpeningBookMove(board, aiColor, moves);
-        if (bookMove) return bookMove;
-      }
-
-      const deadline = performance.now() + (isGod ? 1900 : 750);
-      const maxDepth = isGod ? 6 : 4;
+      const isMaster = difficulty === 'master';
+      const deadline = performance.now() + (isGod ? 2100 : isMaster ? 900 : 420);
+      const maxDepth = isGod ? 6 : isMaster ? 4 : 3;
       const tt = new Map();
       let bestMove = moves[0];
 
@@ -295,7 +421,7 @@
       return bestMove;
     }
 
-    const depth = difficulty === 'hard' ? 2 : difficulty === 'medium' ? 1 : 0;
+    const depth = difficulty === 'medium' ? 1 : 0;
     const scored = [];
     let alpha = -Infinity;
 
