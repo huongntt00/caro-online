@@ -1599,7 +1599,10 @@
     const captured = boardBefore[move.toRow]?.[move.toCol];
     const pInfo = XQ.PIECE_LABELS[piece] || { vi: 'Quân' };
     const capInfo = captured ? XQ.PIECE_LABELS[captured] : null;
-    const notation = XQ.formatNotation(piece, move.fromRow, move.fromCol, move.toRow, move.toCol, captured);
+    const notation =
+      typeof XQ.formatMoveNotation === 'function'
+        ? XQ.formatMoveNotation(piece, move.fromRow, move.fromCol, move.toRow, move.toCol, captured)
+        : `${pInfo.vi}`;
     const type = piece ? piece[1] : '';
     const isRed = aiSymbol === 'r';
     const opp = XQ.opponentOf(aiSymbol);
