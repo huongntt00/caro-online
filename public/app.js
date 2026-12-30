@@ -239,6 +239,10 @@
 
     modeBadgeLabel: document.getElementById('modeBadgeLabel'),
     arenaRuleTag: document.getElementById('arenaRuleTag'),
+    aiCoachCard: document.getElementById('aiCoachCard'),
+    aiCoachTag: document.getElementById('aiCoachTag'),
+    aiCoachLatest: document.getElementById('aiCoachLatest'),
+    aiCoachLog: document.getElementById('aiCoachLog'),
     roomCodeRow: document.getElementById('roomCodeRow'),
     arenaRoomCode: document.getElementById('arenaRoomCode'),
     btnCopyCode: document.getElementById('btnCopyCode'),
@@ -1161,6 +1165,10 @@
     els.goStage.classList.toggle('hidden', gameType !== 'go');
 
     const isOnline = mode === 'online';
+    if (els.aiCoachCard) {
+      els.aiCoachCard.classList.toggle('hidden', mode !== 'ai');
+      if (mode === 'ai') resetAICoach();
+    }
     els.chatInput.disabled = !isOnline;
     els.chatInput.placeholder = isOnline
       ? 'Nhắn tin với đối thủ...'
@@ -1576,6 +1584,172 @@
     });
   }
 
+  // ===== AI MOVE EXPLANATION / COACH =====
+  function resetAICoach() {
+    if (els.aiCoachTag) els.aiCoachTag.textContent = 'Học chiến thuật';
+    if (els.aiCoachLatest) {
+      els.aiCoachLatest.innerHTML =
+        'Mỗi khi AI đi quân, hệ thống sẽ giải thích <strong>ý đồ chiến thuật</strong> và <strong>mẹo hóa giải</strong> ngay tại đây!';
+    }
+    if (els.aiCoachLog) els.aiCoachLog.innerHTML = '';
+  }
+
+  function explainXiangqiAIMove(move, boardBefore, aiSymbol) {
+    const piece = boardBefore[move.fromRow]?.[move.fromCol];
+    const captured = boardBefore[move.toRow]?.[move.toCol];
+    const pInfo = XQ.PIECE_LABELS[piece] || { vi: 'Quân' };
+    const capInfo = captured ? XQ.PIECE_LABELS[captured] : null;
+    const notation = XQ.formatNotation(piece, move.fromRow, move.fromCol, move.toRow, move.toCol, captured);
+    const type = piece ? piece[1] : '';
+    const isRed = aiSymbol === 'r';
+    const opp = XQ.opponentOf(aiSymbol);
+
+    // Check post-move status (state.board already updated)
+    const isCheckmate = state.status === 'finished' && state.winner === aiSymbol;
+    const givesCheck = Boolean(state.inCheck === opp);
+    const wasInCheck = XQ.isInCheck(boardBefore, aiSymbol);
+
+    let tag = notation;
+    let title = `${pInfo.vi} đi ${notation}`;
+    let reason = 'Cải thiện vị trí quân, mở rộng tầm kiểm soát và chuẩn bị phối hợp tấn công.';
+    let tip = 'Hãy giữ vững trục giữa và nhanh chóng xuất Xe – Mã phản công.';
+
+    if (isCheckmate) {
+      tag = '💀 TUYỆT SÁT';
+      title = `${notation} — Chiếu bí tuyệt sát!`;
+      reason = 'Tướng của bạn đã hết sạch đường chạy và không có quân che chắn hợp lệ.';
+      tip = 'Lần sau hãy giữ Sĩ/Tượng bảo vệ mặt Tướng và tránh để Xe/Pháo đối phương áp sát đáy cung.';
+    } else if (type === 'C' && move.toCol === 4 && (move.fromRow === 7 || move.fromRow === 2) && move.fromCol !== 4) {
+      // Check if another friendly cannon is already on col 4 -> Trùng Pháo!
+      let otherCannonCol4 = false;
+      for (let r = 0; r < XQ.ROWS; r++) {
+        if (r !== move.toRow && state.board[r][4] === aiSymbol + 'C') otherCannonCol4 = true;
+      }
+      if (otherCannonCol4) {
+        tag = '🔥 BẪY TRÙNG PHÁO';
+        title = `${notation} — Lập thế Trùng Pháo (Pháo lồng)!`;
+        reason = 'AI xếp 2 Pháo cùng trục giữa nhắm thẳng Tướng để khóa chết Sĩ và tạo đòn chiếu bí cực nhanh.';
+        tip = 'Cảnh giác! Hãy nhảy Mã giữ trung lộ, lên Sĩ/Tượng đúng lúc hoặc đưa Xe/Pháo chắn ngang trục giữa.';
+      } else {
+        tag = '🎯 PHÁO ĐẦU';
+        title = `${notation} — Khai cuộc Pháo Đầu công trung lộ!`;
+        reason = 'Đóng Pháo vào lộ 5 nhắm thẳng Tốt đầu và Tướng, ép đối phương phải phòng thủ ngay từ nước đầu.';
+        tip = 'Nên nhảy Mã (Bình Phong Mã) để giữ Tốt đầu, tuyệt đối không bỏ trống lộ 5!';
+      }
+    } else if (type === 'C' && move.toCol === 4 && captured && captured[1] === 'P') {
+      tag = '⚡ CHÉM TỐT ĐẦU';
+      title = `${notation} — Pháo ăn Tốt giữa chiếu Tướng!`;
+      reason = 'Bạn để hở Tốt đầu không có Mã bảo vệ nên AI lập tức chém vào trung lộ, vừa lời quân vừa ép Tướng mất thế.';
+      tip = 'Lên Sĩ hoặc Tượng cẩn thận (tránh để Sĩ làm ngòi cho Pháo AI chiếu bí nước sau!).';
+    } else if (type === 'H' && ((isRed && ((move.toRow === 2 && (move.toCol === 3 || move.toCol === 5)) || (move.toRow === 1 && (move.toCol === 2 || move.toCol === 6)))) || (!isRed && ((move.toRow === 7 && (move.toCol === 3 || move.toCol === 5)) || (move.toRow === 8 && (move.toCol === 2 || move.toCol === 6)))))) {
+      tag = '🐴 NGỌA TÀO MÃ';
+      title = `${notation} — Nhảy Mã Ngọa Tào áp sát cung Tướng!`;
+      reason = 'Vị trí tử huyệt sát góc cung Tướng, đe dọa chiếu bí liên hoàn kết hợp cùng Xe hoặc Pháo.';
+      tip = 'Tìm cách đuổi hoặc đổi ngay con Mã này trước khi Xe/Pháo AI lao vào phối hợp!';
+    } else if (type === 'R' && ((isRed && move.toRow <= 3 && move.fromRow > 3) || (!isRed && move.toRow >= 6 && move.fromRow < 6))) {
+      tag = '⚔️ QUÁ HÀ XA';
+      title = `${notation} — Xe sang sông đè sân!`;
+      reason = 'Đưa Xe qua hà chiếm tuyến trọng yếu để ghim Mã/Pháo và gây áp lực trực diện lên hàng thủ.';
+      tip = 'Dùng Pháo hoặc Xe đối đầu để tranh đường ngang, tránh để Xe AI tự do ăn Tốt hoặc khóa Mã.';
+    } else if (type === 'R' && ((isRed && move.fromRow === 9 && move.toRow === 9) || (!isRed && move.fromRow === 0 && move.toRow === 0))) {
+      tag = '♜ TRỰC XA';
+      title = `${notation} — Xuất Xe ra lộ thông thoáng`;
+      reason = 'Đưa quân mạnh nhất (Xe) vào cuộc chiến thật sớm để giành thế chủ động.';
+      tip = 'Bạn cũng nên nhanh chóng đưa Xe của mình ra lộ mở để không bị lép vế.';
+    } else if (type === 'H' && ((isRed && move.fromRow === 9 && move.toRow === 7) || (!isRed && move.fromRow === 0 && move.toRow === 2))) {
+      tag = '🐴 CHÍNH MÃ';
+      title = `${notation} — Nhảy Mã bảo vệ trung lộ & mở đường Xe`;
+      reason = 'Vừa bảo vệ Tốt đầu khỏi Pháo Đầu, vừa nhường góc cho Xe xuất trận ngay nước sau.';
+      tip = 'Nhớ kiểm soát chân Mã (không để quân đối phương cản chân Mã của bạn).';
+    } else if (type === 'P' && move.toCol === 4) {
+      tag = '⬆️ TRUNG BINH';
+      title = `${notation} — Đẩy Tốt giữa đột phá`;
+      reason = 'Mở thông trục giữa cho Pháo Đầu và Mã lao lên tấn công trực diện vào cung Tướng.';
+      tip = 'Củng cố trung lộ bằng Mã hoặc Tượng để chặn mũi nhọn này.';
+    } else if (givesCheck) {
+      tag = '⚠️ CHIẾU TƯỚNG';
+      title = `${notation} — Chiếu Tướng ép nhịp!`;
+      reason = 'Buộc bạn phải ưu tiên cứu Tướng, giúp AI giữ quyền chủ động và có thể tạo thế chiếu bí liên hoàn.';
+      tip = 'Kiểm tra kỹ xem có thể ăn quân chiếu hoặc che chắn bằng quân có bảo vệ hay không.';
+    } else if (wasInCheck) {
+      tag = '🛡️ THOÁT CHIẾU';
+      title = `${notation} — Hóa giải nước chiếu`;
+      reason = 'AI ưu tiên giải vây cho Tướng an toàn trước khi tổ chức phản công.';
+      tip = 'Tiếp tục duy trì sức ép nếu các quân tấn công của bạn vẫn đang phối hợp tốt!';
+    } else if (capInfo) {
+      tag = `💥 ĂN ${capInfo.vi.toUpperCase()}`;
+      title = `${notation} — Ăn quân ${capInfo.vi}!`;
+      reason = `AI chớp thời cơ ăn quân ${capInfo.vi} để gia tăng lợi thế chất quân trên bàn cờ.`;
+      tip = 'Kiểm tra xem bạn có thể ăn lại quân AI hoặc phản công vào điểm yếu khác không.';
+    }
+
+    return { tag, title, reason, tip };
+  }
+
+  function recordAICoachExplanation(gameType, move, boardBefore, aiSymbol) {
+    if (state.mode !== 'ai' || !els.aiCoachLatest) return;
+    let info = null;
+
+    if (gameType === 'xiangqi') {
+      info = explainXiangqiAIMove(move, boardBefore, aiSymbol);
+    } else if (gameType === 'chess') {
+      const piece = boardBefore[move.fromRow]?.[move.fromCol];
+      const cap = boardBefore[move.toRow]?.[move.toCol];
+      const pName = CH.PIECE_INFO[piece]?.vi || 'Quân';
+      const cName = cap ? CH.PIECE_INFO[cap]?.vi : null;
+      const isMate = state.status === 'finished' && state.winner === aiSymbol;
+      info = {
+        tag: isMate ? '💀 CHIẾU HẾT' : state.inCheck ? '⚠️ CHIẾU VUA' : cName ? `💥 ĂN ${cName.toUpperCase()}` : '♟️ PHÁT TRIỂN',
+        title: `${pName} đi ${String.fromCharCode(97 + move.toCol)}${8 - move.toRow}`,
+        reason: isMate
+          ? 'AI hoàn tất đòn chiếu hết — Vua của bạn không còn ô thoát!'
+          : state.inCheck
+            ? 'Chiếu Vua để ép nhịp và mở đường cho các quân nặng áp sát.'
+            : cName
+              ? `Ăn quân ${cName} để giành ưu thế vật chất.`
+              : 'Kiểm soát trung tâm và mở đường cho Tượng, Xe, Hậu tham chiến.',
+        tip: 'Chú ý bảo vệ Vua (nhập thành sớm) và kiểm soát 4 ô trung tâm d4, d5, e4, e5.',
+      };
+    } else if (gameType === 'caro') {
+      const coord = toCoordLabel(move.row, move.col);
+      info = {
+        tag: state.winner === aiSymbol ? '🏆 5 QUÂN' : `⭕ Ô ${coord}`,
+        title: `Đánh vào ô ${coord}`,
+        reason:
+          state.winner === aiSymbol
+            ? 'AI hoàn thành chuỗi 5 quân liên tiếp giành chiến thắng!'
+            : 'Vừa chặn mũi tấn công của bạn vừa mở rộng chuỗi 3–4 quân hai đầu thoáng.',
+        tip: 'Hãy ưu tiên chặn ngay các hàng 3 thoáng 2 đầu trước khi AI tạo thế nước đôi (4×3)!',
+      };
+    } else if (gameType === 'go') {
+      info = {
+        tag: move?.pass ? '⏭️ BỎ LƯỢT' : '⚫ ĐI QUÂN',
+        title: move?.pass ? 'AI chọn Bỏ lượt (Pass)' : `Đặt quân tại (${move.row + 1}, ${move.col + 1})`,
+        reason: move?.pass
+          ? 'AI đánh giá bàn cờ đã định hình lãnh thổ, sẵn sàng tính điểm.'
+          : 'Mở rộng đất, bảo vệ khí cho đám quân hoặc đe dọa vây bắt quân yếu.',
+        tip: 'Luôn để ý số khí của đám quân để tránh bị vây ăn (Atari)!',
+      };
+    }
+
+    if (!info) return;
+    if (els.aiCoachTag) els.aiCoachTag.textContent = info.tag;
+    els.aiCoachLatest.innerHTML = `
+      <div class="ai-coach-title">${escapeHtml(info.title)}</div>
+      <div class="ai-coach-reason">${escapeHtml(info.reason)}</div>
+      <div class="ai-coach-tip">💡 <em>${escapeHtml(info.tip)}</em></div>
+    `;
+    if (els.aiCoachLog) {
+      const item = document.createElement('div');
+      item.className = 'ai-coach-log-item';
+      item.innerHTML = `<span class="mono ai-coach-step">#${state.moves.length}</span> <strong>${escapeHtml(info.tag)}</strong> — ${escapeHtml(info.reason)}`;
+      els.aiCoachLog.prepend(item);
+      while (els.aiCoachLog.children.length > 8) {
+        els.aiCoachLog.lastElementChild.remove();
+      }
+    }
+  }
+
   function triggerAIMove() {
     state.aiThinking = true;
     renderBoard();
@@ -1650,7 +1824,9 @@
                 state.animating = false;
                 state.aiThinking = false;
                 if (state.mode === 'ai' && state.status === 'playing') {
+                  const snapBefore = state.board.map((r) => r.slice());
                   applyOfflineXiangqiMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
+                  recordAICoachExplanation('xiangqi', move, snapBefore, aiSymbol);
                 }
               }
             );
@@ -1694,7 +1870,9 @@
                 state.animating = false;
                 state.aiThinking = false;
                 if (state.mode === 'ai' && state.status === 'playing') {
+                  const snapBefore = state.board.map((r) => r.slice());
                   applyOfflineChessMove(move.fromRow, move.fromCol, move.toRow, move.toCol, aiSymbol);
+                  recordAICoachExplanation('chess', move, snapBefore, aiSymbol);
                 }
               }
             );
@@ -1704,14 +1882,20 @@
 
         if (state.gameType === 'go') {
           state.aiThinking = false;
+          const snapBefore = state.board.map((r) => r.slice());
           if (!move || move.pass) applyOfflineGoPass(aiSymbol);
           else applyOfflineGoMove(move.row, move.col, aiSymbol);
+          recordAICoachExplanation('go', move || { pass: true }, snapBefore, aiSymbol);
           return;
         }
 
         // Caro
         state.aiThinking = false;
-        if (move) applyOfflineCaroMove(move.row, move.col, aiSymbol);
+        if (move) {
+          const snapBefore = state.board.map((r) => r.slice());
+          applyOfflineCaroMove(move.row, move.col, aiSymbol);
+          recordAICoachExplanation('caro', move, snapBefore, aiSymbol);
+        }
       });
     }, thinkDelay);
   }

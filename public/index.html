@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=10" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
 </head>
 <body>
   <!-- Roaming Background Characters -->
@@ -482,6 +482,18 @@
             </div>
           </div>
           <p class="muted small hidden" id="waitingHint">Gửi mã phòng hoặc link mời cho bạn bè để bắt đầu.</p>
+        </div>
+
+        <!-- AI Move Explanation / Coach Card (visible in AI mode) -->
+        <div class="side-card ai-coach-card hidden" id="aiCoachCard">
+          <div class="side-card-head">
+            <span class="side-label ai-coach-label">🧠 PHÂN TÍCH NƯỚC ĐI AI</span>
+            <span class="rule-tag" id="aiCoachTag">Học chiến thuật</span>
+          </div>
+          <div class="ai-coach-latest" id="aiCoachLatest">
+            Bắt đầu ván đấu — mỗi khi AI đi quân, hệ thống sẽ giải thích ý đồ &amp; gợi ý cách đỡ ngay tại đây!
+          </div>
+          <div class="ai-coach-log" id="aiCoachLog"></div>
         </div>
 
         <!-- Game Controls -->
@@ -1072,6 +1084,6 @@
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script src="/kingdom3d.js?v=3"></script>
   <script src="/kingdom.js?v=3"></script>
-  <script src="/app.js?v=13"></script>
+  <script src="/app.js?v=14"></script>
 </body>
 </html>
